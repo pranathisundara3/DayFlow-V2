@@ -23,6 +23,7 @@ import {
   GraduationCap,
   HeartPulse,
   BookOpen,
+  Menu,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -47,6 +48,7 @@ import { format, parseISO, isSameDay, isFuture } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Notification } from '@/types';
 import { useAuth, type AppUser } from '@/hooks/use-auth';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { apiFetch } from '@/lib/api-client';
 import { applyColorTheme } from '@/lib/themes';
 
@@ -82,26 +84,80 @@ const navItems = [
   { href: '/me', icon: UserRound, label: 'Me' },
 ];
 
-function BottomNav() {
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur-sm">
-      <div className="flex justify-around h-16 items-center">
-        {navItems.map((item) => (
-          <Link
-            href={item.href}
-            key={item.href}
-            className={cn(
-              'flex flex-col items-center justify-center gap-1 text-sm transition-colors',
-              pathname === item.href
-                ? 'text-primary font-medium'
-                : 'text-muted-foreground hover:text-primary'
-            )}
-          >
+    <ul className="flex flex-col gap-1">
+      {navItems.map((item) => {
+        const active = pathname === item.href;
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors',
+                active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              <item.icon className="h-5 w-5 shrink-0" />
+              <span>{item.label}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Wide screens: a vertical sidebar like the planner reference.
+function SideNav() {
+  return (
+    <aside className="fixed left-0 top-14 bottom-0 z-20 hidden w-60 overflow-y-auto border-r bg-sidebar p-4 md:block">
+      <NavLinks />
+    </aside>
+  );
+}
+
+// Phones: the four most-used links plus a "More" sheet holding the full vertical list.
+const MOBILE_PRIMARY = ['/dashboard', '/habits', '/year', '/goals'];
+
+function BottomNav() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const primary = navItems.filter((item) => MOBILE_PRIMARY.includes(item.href));
+  const moreActive = !MOBILE_PRIMARY.includes(pathname);
+  const itemClass = (active: boolean) =>
+    cn(
+      'flex flex-1 flex-col items-center justify-center gap-1 text-xs transition-colors',
+      active ? 'text-primary font-medium' : 'text-muted-foreground hover:text-primary'
+    );
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur-sm md:hidden">
+      <div className="flex h-16 items-center">
+        {primary.map((item) => (
+          <Link href={item.href} key={item.href} className={itemClass(pathname === item.href)}>
             <item.icon className="h-5 w-5" />
             <span>{item.label}</span>
           </Link>
         ))}
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <button type="button" className={itemClass(moreActive)} aria-label="More pages">
+              <Menu className="h-5 w-5" />
+              <span>More</span>
+            </button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72 overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle className="font-headline text-primary">DayFlow</SheetTitle>
+            </SheetHeader>
+            <div className="mt-4">
+              <NavLinks onNavigate={() => setOpen(false)} />
+            </div>
+          </SheetContent>
+        </Sheet>
       </div>
     </nav>
   );
@@ -421,9 +477,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <HeaderCalendar />
         <UserNav user={user} username={username} photoURL={photoURL} onLogout={handleLogout} />
       </header>
-      <main className="flex-1 p-4 md:p-6 pb-24">
+      <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6 md:pl-[17rem]">
         {children}
       </main>
+      <SideNav />
       <BottomNav />
     </div>
   );
