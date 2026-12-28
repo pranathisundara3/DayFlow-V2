@@ -47,6 +47,6 @@ export class UsersService {
   }
 
   toPublic(user: UserDocument) {
-    return { id: user._id.toString(), email: user.email, username: user.username, phoneNumber: user.phoneNumber, photoUrl: user.photoUrl, theme: user.theme, isAnonymous: user.isAnonymous };
+    return { id: user._id.toString(), email: user.email, username: user.username, phoneNumber: user.phoneNumber, photoUrl: user.photoUrl, theme: user.theme, preferences: user.preferences ?? {}, isAnonymous: user.isAnonymous };
   }
 }

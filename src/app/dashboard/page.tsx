@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
+import { usePreferences } from '@/hooks/use-preferences';
 
 // --- Backend data shapes (mirrors the mapper/replace-all conventions already
 // established in the migrated src/app/{habits,expenses,planner}/page.tsx) ---
@@ -296,7 +297,7 @@ function TodaysPlan({ now }: { now: Date }) {
   );
 }
 
-function FinancialSnapshot({ now }: { now: Date }) {
+function FinancialSnapshot({ now, currency = '' }: { now: Date; currency?: string }) {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [monthlyBudget, setMonthlyBudget] = useState(5000000);
@@ -329,10 +330,10 @@ function FinancialSnapshot({ now }: { now: Date }) {
     <Card>
       <CardHeader className="py-4 sm:py-4"><CardTitle className="font-headline flex items-center gap-3 text-lg"><Wallet className="h-6 w-6 text-primary" /><span>Financial Snapshot</span></CardTitle></CardHeader>
       <CardContent className="space-y-4 pt-0 sm:pt-0">
-        <div className="flex justify-between items-center"><span className="text-muted-foreground">Today's Expenses</span><span className="font-semibold text-lg">{(todaysExpenses / 100).toFixed(2)}</span></div>
-        <div className="flex justify-between items-center"><span className="text-muted-foreground">Net Balance</span><span className="font-bold text-2xl">{(netBalance / 100).toFixed(2)}</span></div>
+        <div className="flex justify-between items-center"><span className="text-muted-foreground">Today's Expenses</span><span className="font-semibold text-lg">{currency}{(todaysExpenses / 100).toFixed(2)}</span></div>
+        <div className="flex justify-between items-center"><span className="text-muted-foreground">Net Balance</span><span className="font-bold text-2xl">{currency}{(netBalance / 100).toFixed(2)}</span></div>
         <div>
-          <div className="flex justify-between text-sm text-muted-foreground mb-1"><span>Monthly Budget</span><span>{(monthlyExpenses / 100).toFixed(2)} / {(monthlyBudget / 100).toFixed(2)}</span></div>
+          <div className="flex justify-between text-sm text-muted-foreground mb-1"><span>Monthly Budget</span><span>{currency}{(monthlyExpenses / 100).toFixed(2)} / {currency}{(monthlyBudget / 100).toFixed(2)}</span></div>
           <Progress value={budgetUsagePercent} />
         </div>
       </CardContent>
@@ -449,6 +450,7 @@ function TodoList() {
 }
 
 export default function DashboardPage() {
+  const { preferences } = usePreferences();
   const { user } = useAuth();
   const [username, setUsername] = useState<string | null>(null);
   const [greeting, setGreeting] = useState('');
@@ -485,10 +487,11 @@ export default function DashboardPage() {
           ) : ( <> <Skeleton className="h-8 w-3/5 mb-2" /> <Skeleton className="h-5 w-4/5" /> </> )}
         </header>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-3"><WaterIntakeWidget now={now} /></div>
-            <div className="lg:col-span-2"><TodaysPlan now={now} /></div>
-            <div className="lg:col-span-1"><FinancialSnapshot now={now} /></div>
-            <div className="lg:col-span-3"><TodoList /></div>
+            {preferences.today.water && <div className="lg:col-span-3"><WaterIntakeWidget now={now} /></div>}
+            {preferences.today.plan && <div className={preferences.today.money ? 'lg:col-span-2' : 'lg:col-span-3'}><TodaysPlan now={now} /></div>}
+            {preferences.today.money && <div className={preferences.today.plan ? 'lg:col-span-1' : 'lg:col-span-3'}><FinancialSnapshot now={now} currency={preferences.currency} /></div>}
+            {preferences.today.tasks && <div className="lg:col-span-3"><TodoList /></div>}
+            {!Object.values(preferences.today).some(Boolean) && <p className="lg:col-span-3 text-center text-muted-foreground py-8">Everything is hidden. Turn cards back on from the Me page.</p>}
         </div>
       </div>
     </AppLayout>

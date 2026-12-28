@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { format, parseISO, startOfMonth } from 'date-fns';
 import { Label } from '@/components/ui/label';
 import { PiggyBank, Loader2, TrendingUp, TrendingDown, Save, PlusCircle, Trash2, Plane, Shirt, UtensilsCrossed, ShoppingBag, Bolt, HeartPulse, Ticket, MoreHorizontal, Salad, Users } from 'lucide-react';
+import { usePreferences } from '@/hooks/use-preferences';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
@@ -21,7 +22,7 @@ const TRANSACTION_CATEGORIES = ["Food", "Travel", "Shopping", "Utilities", "Heal
 const categoryDetails: Record<string, { icon: React.ElementType, color: string }> = {
     'Travel': { icon: Plane, color: 'bg-yellow-100 text-yellow-800' }, 'Clothing': { icon: Shirt, color: 'bg-pink-100 text-pink-800' }, 'Food': { icon: UtensilsCrossed, color: 'bg-rose-100 text-rose-800' }, 'Shopping': { icon: ShoppingBag, color: 'bg-blue-100 text-blue-800' }, 'Utilities': { icon: Bolt, color: 'bg-orange-100 text-orange-800' }, 'Health': { icon: HeartPulse, color: 'bg-red-100 text-red-800' }, 'Entertainment': { icon: Ticket, color: 'bg-purple-100 text-purple-800' }, 'Income': { icon: TrendingUp, color: 'bg-green-100 text-green-800' }, 'Groceries': { icon: Salad, color: 'bg-lime-100 text-lime-800' }, 'Social': { icon: Users, color: 'bg-cyan-100 text-cyan-800' }, 'Other': { icon: MoreHorizontal, color: 'bg-gray-100 text-gray-800' }, 'Transport': { icon: Plane, color: 'bg-yellow-100 text-yellow-800' },
 };
-const formatCurrency = (amountInCents: number) => `${(amountInCents / 100).toFixed(2)}`;
+const formatCurrency = (amountInCents: number, symbol = '') => `${symbol}${(amountInCents / 100).toFixed(2)}`;
 
 // Shape of documents returned by the backend (`backend/src/modules/expenses/expenses.module.ts`).
 // Amounts are stored server-side as integer cents; the frontend's `Transaction.amount` /
@@ -44,6 +45,8 @@ function apiToTransaction(doc: ApiTransaction): Transaction {
 }
 
 export default function ExpensesPage() {
+    const { preferences } = usePreferences();
+    const symbol = preferences.currency;
   const { user } = useAuth();
   const { toast } = useToast();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -149,14 +152,14 @@ export default function ExpensesPage() {
     <AppLayout>
       <div className="space-y-4 pb-24">
         <div className="grid grid-cols-2 gap-4">
-            <StatCard title="Total Income" amount={totalIncome} icon={TrendingUp} variant="income" />
-            <StatCard title="Total Spent" amount={totalExpenses} icon={TrendingDown} variant="expense" />
-            <StatCard title="Monthly Budget" amount={monthlyBudget} icon={PiggyBank} />
-            <StatCard title="Remaining" amount={remainingBudget} variant={remainingBudget >= 0 ? 'income' : 'expense'} />
+            <StatCard symbol={symbol} title="Total Income" amount={totalIncome} icon={TrendingUp} variant="income" />
+            <StatCard symbol={symbol} title="Total Spent" amount={totalExpenses} icon={TrendingDown} variant="expense" />
+            <StatCard symbol={symbol} title="Monthly Budget" amount={monthlyBudget} icon={PiggyBank} />
+            <StatCard symbol={symbol} title="Remaining" amount={remainingBudget} variant={remainingBudget >= 0 ? 'income' : 'expense'} />
         </div>
 
         <Card>
-            <CardHeader className="p-3 sm:p-4"><CardTitle className="text-lg">Budget Progress</CardTitle><CardDescription>You've spent {formatCurrency(monthlyExpenses)} of your {formatCurrency(monthlyBudget)} budget.</CardDescription></CardHeader>
+            <CardHeader className="p-3 sm:p-4"><CardTitle className="text-lg">Budget Progress</CardTitle><CardDescription>You've spent {formatCurrency(monthlyExpenses, symbol)} of your {formatCurrency(monthlyBudget, symbol)} budget.</CardDescription></CardHeader>
             <CardContent className="pt-0 sm:pt-0 pb-2 px-3 sm:px-4"><Progress value={budgetProgress} /><p className="text-right text-sm text-muted-foreground mt-1">{budgetProgress.toFixed(0)}%</p></CardContent>
             <CardFooter className="pt-0 sm:pt-0 p-3 sm:p-4">
                  <div className="w-full space-y-2">
@@ -178,7 +181,7 @@ export default function ExpensesPage() {
                             const dailyTotal = txns.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
                             return (
                                 <div key={date}>
-                                    <div className="flex justify-between items-center text-sm font-medium text-muted-foreground px-2 py-1.5 border-b bg-muted/50 rounded-t-md"><span>{format(parseISO(date), 'dd MMM, EEEE')}</span><span>Expenses: {formatCurrency(dailyTotal)}</span></div>
+                                    <div className="flex justify-between items-center text-sm font-medium text-muted-foreground px-2 py-1.5 border-b bg-muted/50 rounded-t-md"><span>{format(parseISO(date), 'dd MMM, EEEE')}</span><span>Expenses: {formatCurrency(dailyTotal, symbol)}</span></div>
                                     <ul className="divide-y border-x border-b rounded-b-md">
                                         {txns.map((txn) => {
                                             const { icon: Icon, color } = categoryDetails[txn.category] || categoryDetails['Other'];
@@ -186,7 +189,7 @@ export default function ExpensesPage() {
                                                 <li key={txn.id} className="flex items-center justify-between p-2 hover:bg-muted/50">
                                                     <div className="flex items-center gap-3"><div className={`w-9 h-9 rounded-full flex items-center justify-center ${color}`}><Icon className="h-4 w-4" /></div><p className="font-semibold">{txn.description}</p></div>
                                                     <div className="flex items-center gap-1">
-                                                        <span className={`font-bold text-base ${txn.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>{formatCurrency(Math.abs(txn.amount))}</span>
+                                                        <span className={`font-bold text-base ${txn.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>{formatCurrency(Math.abs(txn.amount), symbol)}</span>
                                                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteTransaction(txn.id)}><Trash2 className="h-4 w-4" /></Button>
                                                     </div>
                                                 </li>
@@ -205,12 +208,12 @@ export default function ExpensesPage() {
   );
 }
 
-function StatCard({ title, amount, icon: Icon, variant }: { title: string, amount: number, icon?: React.ElementType, variant?: 'income' | 'expense' }) {
+function StatCard({ title, amount, icon: Icon, variant, symbol = '' }: { title: string, amount: number, icon?: React.ElementType, variant?: 'income' | 'expense', symbol?: string }) {
     const amountColor = variant === 'income' ? 'text-green-600' : variant === 'expense' ? 'text-red-600' : '';
     return (
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-2 sm:p-4"><CardTitle className="text-sm font-medium">{title}</CardTitle>{Icon && <Icon className="h-4 w-4 text-muted-foreground" />}</CardHeader>
-            <CardContent className="pt-0 px-3 sm:px-4"><div className={`text-2xl font-bold ${amountColor}`}>{formatCurrency(Math.abs(amount))}</div></CardContent>
+            <CardContent className="pt-0 px-3 sm:px-4"><div className={`text-2xl font-bold ${amountColor}`}>{formatCurrency(Math.abs(amount), symbol)}</div></CardContent>
         </Card>
     )
 }

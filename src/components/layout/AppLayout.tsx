@@ -16,6 +16,7 @@ import {
   Settings as SettingsIcon,
   UserCog,
   CalendarDays,
+  UserRound,
   Bell,
   Loader2,
 } from 'lucide-react';
@@ -70,6 +71,7 @@ const navItems = [
   { href: '/habits', icon: CheckCircle2, label: 'Habits' },
   { href: '/notes', icon: StickyNote, label: 'Notes' },
   { href: '/year', icon: CalendarDays, label: 'My year' },
+  { href: '/me', icon: UserRound, label: 'Me' },
 ];
 
 function BottomNav() {

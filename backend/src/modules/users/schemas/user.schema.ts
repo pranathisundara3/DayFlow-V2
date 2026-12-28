@@ -26,6 +26,10 @@ export class User {
   @Prop()
   theme?: string;
 
+  // Free-form per-user settings (daily targets, Today widgets, currency).
+  @Prop({ type: Object, default: {} })
+  preferences?: Record<string, unknown>;
+
   @Prop({ default: false })
   isAnonymous!: boolean;
 }

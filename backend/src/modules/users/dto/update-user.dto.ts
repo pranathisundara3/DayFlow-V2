@@ -1,4 +1,14 @@
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsObject, IsOptional, IsString, MaxLength, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+
+@ValidatorConstraint({ name: 'smallJson' })
+class SmallJson implements ValidatorConstraintInterface {
+  validate(value: unknown) {
+    return JSON.stringify(value ?? {}).length <= 5000;
+  }
+  defaultMessage() {
+    return 'preferences is too large';
+  }
+}
 
 export class UpdateUserDto {
   @IsOptional()
@@ -21,4 +31,9 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(50)
   theme?: string;
+
+  @IsOptional()
+  @IsObject()
+  @Validate(SmallJson)
+  preferences?: Record<string, unknown>;
 }
