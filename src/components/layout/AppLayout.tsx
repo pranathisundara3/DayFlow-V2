@@ -43,6 +43,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Notification } from '@/types';
 import { useAuth, type AppUser } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
+import { applyColorTheme } from '@/lib/themes';
 
 type ApiNotification = {
   _id: string;
@@ -68,6 +69,7 @@ const navItems = [
   { href: '/expenses', icon: Wallet, label: 'Expenses' },
   { href: '/habits', icon: CheckCircle2, label: 'Habits' },
   { href: '/notes', icon: StickyNote, label: 'Notes' },
+  { href: '/year', icon: CalendarDays, label: 'My year' },
 ];
 
 function BottomNav() {
@@ -356,12 +358,7 @@ function ThemeController() {
 
     apiFetch<{ theme?: string }>('/users/me').then((data) => {
       if (cancelled) return;
-      const themeClasses = ['theme-indigo', 'theme-charcoal-yellow'];
-      document.documentElement.classList.remove(...themeClasses);
-      const theme = data.theme || 'default-green';
-      if (theme !== 'default-green') {
-        document.documentElement.classList.add(`theme-${theme}`);
-      }
+      applyColorTheme(data.theme);
     }).catch((err) => {
       console.error('Failed to load theme:', err);
     });

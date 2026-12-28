@@ -10,10 +10,12 @@ import { Dumbbell, Save, Download, Upload, BellDot, Palette } from 'lucide-react
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
+import { COLOR_THEMES, applyColorTheme } from '@/lib/themes';
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 // Strips server-generated fields so a backed-up item can be POSTed back as a
 // fresh create without the DTO rejecting unknown properties.
@@ -357,10 +359,12 @@ export default function SettingsPage() {
     if (!user) return;
     const previous = settings.theme;
     setSettings((prev) => ({ ...prev, theme: value }));
+    applyColorTheme(value);
     try {
         await apiFetch('/users/me', { method: 'PATCH', body: JSON.stringify({ theme: value }) });
     } catch (err) {
         setSettings((prev) => ({ ...prev, theme: previous }));
+        applyColorTheme(previous);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not save theme.' });
     }
   };
@@ -391,21 +395,34 @@ export default function SettingsPage() {
                 <CardHeader><CardTitle>Appearance</CardTitle><CardDescription>Customize the look and feel of the app.</CardDescription></CardHeader>
                 <CardContent>
                     {isLoading ? ( <Skeleton className="h-10 w-full" /> ) : (
-                        <div className="flex items-center justify-between rounded-lg border p-4">
-                             <div className="space-y-0.5">
-                                <Label className="text-base flex items-center gap-2"><Palette className="h-5 w-5" />App Theme</Label>
-                                <p className="text-sm text-muted-foreground">Select a visual theme for the application.</p>
+                        <div className="rounded-lg border p-4 space-y-4">
+                            <div className="space-y-0.5">
+                                <Label className="text-base flex items-center gap-2"><Palette className="h-5 w-5" />Colour</Label>
+                                <p className="text-sm text-muted-foreground">Pick a colour theme. It applies instantly and follows you across devices.</p>
                             </div>
-                            <Select value={settings.theme} onValueChange={handleThemeChange}>
-                                <SelectTrigger className="w-[180px]">
-                                    <SelectValue placeholder="Select theme" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="default-green">Default Green</SelectItem>
-                                    <SelectItem value="indigo">Soft Indigo</SelectItem>
-                                    <SelectItem value="charcoal-yellow">Charcoal &amp; Yellow</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <div className="flex flex-wrap gap-4" role="radiogroup" aria-label="Colour theme">
+                                {COLOR_THEMES.map((t) => {
+                                    const selected = settings.theme === t.id;
+                                    return (
+                                        <button
+                                            key={t.id}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={selected}
+                                            onClick={() => handleThemeChange(t.id)}
+                                            className={cn('flex w-20 flex-col items-center gap-2 rounded-xl border-2 p-2 text-xs transition-colors hover:bg-muted', selected ? 'border-primary' : 'border-transparent')}
+                                        >
+                                            <span
+                                                className="relative flex h-12 w-12 items-center justify-center rounded-full shadow-inner"
+                                                style={{ background: `linear-gradient(135deg, ${t.swatch[0]} 50%, ${t.swatch[1]} 50%)` }}
+                                            >
+                                                {selected && <Check className="h-5 w-5 text-white drop-shadow" />}
+                                            </span>
+                                            <span className={cn('font-medium', selected && 'text-primary')}>{t.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     )}
                 </CardContent>

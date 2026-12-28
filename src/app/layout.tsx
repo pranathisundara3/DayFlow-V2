@@ -13,6 +13,10 @@ export const metadata: Metadata = {
 const ThemeInitializer = () => {
   const script = `
     (function() {
+      try {
+        const color = localStorage.getItem('dayflow-color-theme');
+        if (color && /^[a-z-]+$/.test(color) && color !== 'default-green') document.documentElement.classList.add('theme-' + color);
+      } catch (e) {}
       const theme = localStorage.getItem('theme');
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       if (theme === 'dark' || (!theme && prefersDark)) {
