@@ -67,7 +67,7 @@ export class AuthService {
     }
     const existing = await this.users.findByEmail(dto.newEmail);
     if (existing && existing._id.toString() !== userId) throw new ConflictException('Email is already registered');
-    const updated = await this.users.update(userId, { email: dto.newEmail.toLowerCase() });
+    const updated = await this.users.updateEmail(userId, dto.newEmail.toLowerCase());
     return this.users.toPublic(updated);
   }
 

@@ -40,6 +40,12 @@ export class UsersService {
     return user;
   }
 
+  async updateEmail(id: string, email: string) {
+    const user = await this.userModel.findByIdAndUpdate(new Types.ObjectId(id), { email }, { new: true, runValidators: true }).exec();
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
   toPublic(user: UserDocument) {
     return { id: user._id.toString(), email: user.email, username: user.username, phoneNumber: user.phoneNumber, photoUrl: user.photoUrl, theme: user.theme, isAnonymous: user.isAnonymous };
   }
