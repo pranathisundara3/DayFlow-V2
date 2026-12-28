@@ -9,12 +9,9 @@ import { DayHeader } from '@/components/today/DayHeader';
 import { WeekStrip } from '@/components/today/WeekStrip';
 import { QuickAdd } from '@/components/today/QuickAdd';
 import { MyDayCard } from '@/components/today/MyDayCard';
-import { TopThreeCard } from '@/components/today/TopThreeCard';
 import { SleepCard } from '@/components/today/SleepCard';
 import { WaterCard } from '@/components/today/WaterCard';
-import { HabitsCard } from '@/components/today/HabitsCard';
 import { MoodCard } from '@/components/today/MoodCard';
-import { FoodCard } from '@/components/today/FoodCard';
 import { MoneyCard } from '@/components/today/MoneyCard';
 
 export default function DashboardPage() {
@@ -28,21 +25,14 @@ export default function DashboardPage() {
   const show = preferences.today;
   const name = user ? (user.isAnonymous ? 'Guest' : user.displayName ?? undefined) : undefined;
 
-  // Three columns on wide screens (like the planner reference), one on phones.
-  const columns = [
-    [
-      show.plan && <MyDayCard key="plan" date={date} refreshKey={refreshKey} onChanged={bump} />,
-      show.sleep && <SleepCard key="sleep" date={date} />,
-      show.food && <FoodCard key="food" date={date} />,
-    ],
-    [
-      show.tasks && <TopThreeCard key="tasks" />,
-      show.habits && <HabitsCard key="habits" date={date} />,
-      show.money && <MoneyCard key="money" date={date} />,
-    ],
-    [show.water && <WaterCard key="water" date={date} />, show.mood && <MoodCard key="mood" date={date} />],
-  ];
-  const anyVisible = columns.some((col) => col.some(Boolean));
+  // Masonry-style columns: one on phones, two on tablets, three on wide screens.
+  const cards = [
+    show.plan && <MyDayCard key="plan" date={date} refreshKey={refreshKey} onChanged={bump} />,
+    show.sleep && <SleepCard key="sleep" date={date} />,
+    show.water && <WaterCard key="water" date={date} />,
+    show.mood && <MoodCard key="mood" date={date} />,
+    show.money && <MoneyCard key="money" date={date} />,
+  ].filter(Boolean);
 
   return (
     <AppLayout>
@@ -51,11 +41,11 @@ export default function DashboardPage() {
         <WeekStrip date={date} onChange={setDate} refreshKey={refreshKey} />
         <QuickAdd date={date} onAdded={bump} />
 
-        {anyVisible ? (
-          <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {columns.map((col, i) => (
-              <div key={i} className="flex min-w-0 flex-col gap-5">
-                {col}
+        {cards.length > 0 ? (
+          <div className="gap-5 md:columns-2 xl:columns-3">
+            {cards.map((card, i) => (
+              <div key={i} className="mb-5 break-inside-avoid">
+                {card}
               </div>
             ))}
           </div>

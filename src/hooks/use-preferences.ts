@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
 
-export type TodayWidget = 'plan' | 'tasks' | 'sleep' | 'water' | 'habits' | 'mood' | 'food' | 'money';
+export type TodayWidget = 'plan' | 'sleep' | 'water' | 'mood' | 'money';
 
 export interface Preferences {
   currency: string;
@@ -14,12 +14,9 @@ export interface Preferences {
 
 export const TODAY_WIDGETS: { id: TodayWidget; label: string }[] = [
   { id: 'plan', label: 'My day' },
-  { id: 'tasks', label: 'Priorities and to-dos' },
   { id: 'sleep', label: 'Sleep' },
   { id: 'water', label: 'Water' },
-  { id: 'habits', label: 'Habits' },
   { id: 'mood', label: 'How are you?' },
-  { id: 'food', label: 'Food' },
   { id: 'money', label: 'Money' },
 ];
 
@@ -28,7 +25,7 @@ export const CURRENCIES = ['$', '€', '£', '₹', '¥', '₩', 'A$', 'C$'];
 export const DEFAULT_PREFERENCES: Preferences = {
   currency: '$',
   targets: { sleepHours: 8, steps: 8000, studyMinutes: 60, activeMinutes: 30 },
-  today: { plan: true, tasks: true, sleep: true, water: true, habits: true, mood: true, food: true, money: true },
+  today: { plan: true, sleep: true, water: true, mood: true, money: true },
 };
 
 // Fills any missing key so older accounts (empty preferences) keep working.
@@ -37,7 +34,9 @@ export function withDefaults(raw: unknown): Preferences {
   return {
     currency: typeof p.currency === 'string' && p.currency ? p.currency : DEFAULT_PREFERENCES.currency,
     targets: { ...DEFAULT_PREFERENCES.targets, ...(p.targets ?? {}) },
-    today: { ...DEFAULT_PREFERENCES.today, ...(p.today ?? {}) },
+    today: Object.fromEntries(
+      (Object.keys(DEFAULT_PREFERENCES.today) as TodayWidget[]).map((k) => [k, p.today?.[k] ?? DEFAULT_PREFERENCES.today[k]]),
+    ) as Preferences['today'],
   };
 }
 
