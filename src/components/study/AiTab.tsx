@@ -107,7 +107,7 @@ function Markdown({ content }: { content: string }) {
 function friendlyError(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 429) return "You've hit the hourly limit, try again later.";
-    if (e.status === 503) return 'AI is not configured on the server. Add ANTHROPIC_API_KEY to backend/.env and restart the backend.';
+    if (e.status === 503) return 'AI is not configured on the server. Add a free GEMINI_API_KEY or GROQ_API_KEY to backend/.env and restart the backend.';
     if (e.status === 502) return 'The AI service had a problem answering. Please try again in a moment.';
     return e.message;
   }
@@ -274,7 +274,8 @@ export function AiTab({ data }: { data: StudyData }) {
           </div>
         </div>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-          <li>Open <code className="rounded bg-muted px-1 py-0.5 text-xs">backend/.env</code> and add <code className="rounded bg-muted px-1 py-0.5 text-xs">ANTHROPIC_API_KEY=your-key</code></li>
+          <li>Get a free key: <a className="text-primary underline-offset-2 hover:underline" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> (Gemini) or <a className="text-primary underline-offset-2 hover:underline" href="https://console.groq.com/keys" target="_blank" rel="noreferrer">Groq</a>.</li>
+          <li>Open <code className="rounded bg-muted px-1 py-0.5 text-xs">backend/.env</code> and add <code className="rounded bg-muted px-1 py-0.5 text-xs">GEMINI_API_KEY=your-key</code> (or <code className="rounded bg-muted px-1 py-0.5 text-xs">GROQ_API_KEY=your-key</code>).</li>
           <li>Restart the backend server.</li>
           <li>Come back here and press Check again.</li>
         </ol>

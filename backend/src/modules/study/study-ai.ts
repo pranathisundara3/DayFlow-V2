@@ -18,8 +18,91 @@ import { AiRequestDto } from './study.dto';
 
 type Mode = AiRequestDto['mode'];
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+type ProviderName = 'gemini' | 'groq' | 'anthropic';
+interface Provider {
+  name: ProviderName;
+  key: string;
+  model: string;
+}
+
+// Free-tier providers come first, so a free key is used when several are configured.
+// AI_PROVIDER=gemini|groq|anthropic forces a choice when more than one key is present.
+function resolveProvider(): Provider | null {
+  const env = (name: string) => process.env[name]?.trim() || '';
+  const candidates: Provider[] = [
+    { name: 'gemini', key: env('GEMINI_API_KEY'), model: env('GEMINI_MODEL') || 'gemini-2.5-flash' },
+    { name: 'groq', key: env('GROQ_API_KEY'), model: env('GROQ_MODEL') || 'llama-3.3-70b-versatile' },
+    { name: 'anthropic', key: env('ANTHROPIC_API_KEY'), model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5' },
+  ].filter((c) => c.key) as Provider[];
+  const forced = env('AI_PROVIDER').toLowerCase();
+  return candidates.find((c) => c.name === forced) ?? candidates[0] ?? null;
+}
+
+const NOT_CONFIGURED = 'AI is not configured. Add GEMINI_API_KEY (free) or GROQ_API_KEY (free) to the backend .env.';
+const MAX_TOKENS = 3000;
+
+async function callProvider(provider: Provider, system: string, user: string, signal: AbortSignal): Promise<string> {
+  if (provider.name === 'anthropic') {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal,
+      headers: { 'x-api-key': provider.key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: provider.model, max_tokens: MAX_TOKENS, system, messages: [{ role: 'user', content: user }] }),
+    });
+    if (!response.ok) throw new UpstreamError(provider.name, response.status);
+    const data = (await response.json()) as { content?: { type: string; text?: string }[] };
+    return (data.content ?? [])
+      .filter((b) => b.type === 'text' && typeof b.text === 'string' && b.text)
+      .map((b) => b.text)
+      .join('\n');
+  }
+
+  if (provider.name === 'gemini') {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(provider.model)}:generateContent`,
+      {
+        method: 'POST',
+        signal,
+        headers: { 'x-goog-api-key': provider.key, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: user }] }],
+          generationConfig: { maxOutputTokens: MAX_TOKENS },
+        }),
+      },
+    );
+    if (!response.ok) throw new UpstreamError(provider.name, response.status);
+    const data = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    return (data.candidates?.[0]?.content?.parts ?? [])
+      .map((part) => (typeof part.text === 'string' ? part.text : ''))
+      .join('\n');
+  }
+
+  // Groq speaks the OpenAI chat-completions format.
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    signal,
+    headers: { authorization: `Bearer ${provider.key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: provider.model,
+      max_tokens: MAX_TOKENS,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+  if (!response.ok) throw new UpstreamError(provider.name, response.status);
+  const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
+  const content = data.choices?.[0]?.message?.content;
+  return typeof content === 'string' ? content : '';
+}
+
+class UpstreamError extends Error {
+  constructor(readonly provider: ProviderName, readonly status: number) {
+    super(`${provider} responded with status ${status}`);
+  }
+}
 const TIMEOUT_MS = 60_000;
 const RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -50,7 +133,11 @@ export class StudyAiService {
   private readonly hits = new Map<string, number[]>();
 
   isConfigured(): boolean {
-    return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+    return resolveProvider() !== null;
+  }
+
+  providerName(): ProviderName | null {
+    return resolveProvider()?.name ?? null;
   }
 
   private checkRateLimit(userId: string): void {
@@ -79,10 +166,8 @@ export class StudyAiService {
   }
 
   async run(userId: string, dto: AiRequestDto): Promise<{ mode: Mode; output: string }> {
-    const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-    if (!apiKey) {
-      throw new ServiceUnavailableException('AI is not configured. Add ANTHROPIC_API_KEY to the backend .env.');
-    }
+    const provider = resolveProvider();
+    if (!provider) throw new ServiceUnavailableException(NOT_CONFIGURED);
     this.validate(dto);
     this.checkRateLimit(userId);
 
@@ -99,37 +184,20 @@ export class StudyAiService {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL,
-          max_tokens: 3000,
-          system: `${BASE_PROMPT}\n\n${modePrompt(dto.mode, count)}`,
-          messages: [{ role: 'user', content: lines.join('\n\n') }],
-        }),
-      });
-      if (!response.ok) {
-        // Log status only; never the body or key.
-        this.logger.warn(`Anthropic API responded with status ${response.status}`);
-        throw new BadGatewayException('The AI service could not complete the request. Please try again.');
-      }
-      const data = (await response.json()) as { content?: { type: string; text?: string }[] };
-      const output = (data.content ?? [])
-        .filter((block) => block.type === 'text' && typeof block.text === 'string' && block.text)
-        .map((block) => block.text)
-        .join('\n')
-        .trim();
+      const output = (
+        await callProvider(provider, `${BASE_PROMPT}\n\n${modePrompt(dto.mode, count)}`, lines.join('\n\n'), controller.signal)
+      ).trim();
       if (!output) throw new BadGatewayException('The AI service returned an empty response. Please try again.');
       return { mode: dto.mode, output };
     } catch (err) {
       if (err instanceof HttpException) throw err;
-      this.logger.warn(`Anthropic API call failed: ${(err as Error).name}`);
+      // Log provider and status only; never the key or the upstream body.
+      if (err instanceof UpstreamError) {
+        this.logger.warn(`${err.provider} API responded with status ${err.status}`);
+        if (err.status === 429) throw new HttpException('The AI provider is busy or its free limit was reached. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
+      } else {
+        this.logger.warn(`AI call failed: ${(err as Error).name}`);
+      }
       throw new BadGatewayException('The AI service could not complete the request. Please try again.');
     } finally {
       clearTimeout(timer);
@@ -144,7 +212,7 @@ export class StudyAiController {
 
   @Get('status')
   status() {
-    return { configured: this.ai.isConfigured() };
+    return { configured: this.ai.isConfigured(), provider: this.ai.providerName() };
   }
 
   @Post()
