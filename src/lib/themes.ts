@@ -8,6 +8,7 @@ export interface ColorTheme {
 // `default-green` is the base :root palette and has no CSS class.
 export const COLOR_THEMES: ColorTheme[] = [
   { id: 'default-green', label: 'Mint', swatch: ['#00df82', '#0b4a36'] },
+  { id: 'blossom', label: 'Blossom', swatch: ['#f472b6', '#fde68a'] },
   { id: 'berry', label: 'Berry', swatch: ['#e6199a', '#6b0f4a'] },
   { id: 'marigold', label: 'Marigold', swatch: ['#f7b500', '#161616'] },
   { id: 'lagoon', label: 'Lagoon', swatch: ['#1cb5c4', '#0c4a55'] },
@@ -31,7 +32,38 @@ export function applyColorTheme(id: string | undefined | null) {
   } catch {
     // Storage can be blocked; the theme still applies for this session.
   }
+  window.dispatchEvent(new Event(FLOWERS_EVENT));
   return theme;
+}
+
+// --- Falling flowers -------------------------------------------------------
+// 'on' / 'off' is the user's explicit choice; with no choice the flowers appear
+// only on the Blossom theme.
+const FLOWERS_KEY = 'dayflow-flowers';
+export const FLOWERS_EVENT = 'dayflow-flowers-change';
+
+export function flowersPreference(): 'on' | 'off' | null {
+  try {
+    const v = localStorage.getItem(FLOWERS_KEY);
+    return v === 'on' || v === 'off' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function flowersEnabled() {
+  const pref = flowersPreference();
+  if (pref) return pref === 'on';
+  return document.documentElement.classList.contains('theme-blossom');
+}
+
+export function setFlowersPreference(on: boolean) {
+  try {
+    localStorage.setItem(FLOWERS_KEY, on ? 'on' : 'off');
+  } catch {
+    // Storage can be blocked; nothing else to do.
+  }
+  window.dispatchEvent(new Event(FLOWERS_EVENT));
 }
 
 export const THEME_STORAGE_KEY = STORAGE_KEY;

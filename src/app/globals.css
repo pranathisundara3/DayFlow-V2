@@ -540,3 +540,73 @@
     animation: none !important;
   }
 }
+
+/* Blossom theme + falling flowers */
+@layer base {
+  html.theme-blossom {
+    --background: 345 70% 98%;
+    --foreground: 336 30% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 336 30% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 336 30% 14%;
+    --primary: 336 78% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 342 55% 95%;
+    --secondary-foreground: 336 30% 14%;
+    --muted: 342 55% 95%;
+    --muted-foreground: 336 12% 42%;
+    --accent: 45 92% 68%;
+    --accent-foreground: 336 40% 20%;
+    --border: 340 40% 91%;
+    --input: 340 40% 91%;
+    --ring: 336 78% 62%;
+    --sidebar-background: 342 55% 95%;
+    --sidebar-foreground: 336 30% 14%;
+    --sidebar-primary: 336 78% 62%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 336 78% 62%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 340 40% 91%;
+    --sidebar-ring: 336 78% 62%;
+  }
+  html.dark.theme-blossom {
+    --background: 336 28% 9%;
+    --foreground: 336 20% 94%;
+    --card: 336 22% 14%;
+    --card-foreground: 336 20% 94%;
+    --popover: 336 22% 14%;
+    --popover-foreground: 336 20% 94%;
+    --primary: 336 78% 68%;
+    --primary-foreground: 336 40% 12%;
+    --secondary: 336 22% 15%;
+    --secondary-foreground: 336 20% 94%;
+    --muted: 336 22% 15%;
+    --muted-foreground: 336 10% 68%;
+    --accent: 45 85% 62%;
+    --accent-foreground: 336 40% 12%;
+    --border: 336 20% 24%;
+    --input: 336 20% 24%;
+    --ring: 336 78% 68%;
+    --sidebar-background: 336 22% 15%;
+    --sidebar-foreground: 336 20% 94%;
+    --sidebar-primary: 336 78% 68%;
+    --sidebar-primary-foreground: 336 40% 12%;
+    --sidebar-accent: 336 78% 68%;
+    --sidebar-accent-foreground: 336 40% 12%;
+    --sidebar-border: 336 20% 24%;
+    --sidebar-ring: 336 78% 68%;
+  }
+}
+
+@keyframes flower-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--sway, 40px), 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(calc(var(--sway, 40px) * -0.6), 112vh, 0) rotate(360deg); }
+}
+.flower-fall {
+  animation-name: flower-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}

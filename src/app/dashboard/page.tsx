@@ -9,6 +9,7 @@ import { DayHeader } from '@/components/today/DayHeader';
 import { WeekStrip } from '@/components/today/WeekStrip';
 import { QuickAdd } from '@/components/today/QuickAdd';
 import { MyDayCard } from '@/components/today/MyDayCard';
+import { GoalsCard } from '@/components/today/GoalsCard';
 import { SleepCard } from '@/components/today/SleepCard';
 import { WaterCard } from '@/components/today/WaterCard';
 import { MoodCard } from '@/components/today/MoodCard';
@@ -28,6 +29,7 @@ export default function DashboardPage() {
   // Masonry-style columns: one on phones, two on tablets, three on wide screens.
   const cards = [
     show.plan && <MyDayCard key="plan" date={date} refreshKey={refreshKey} onChanged={bump} />,
+    show.goals && <GoalsCard key="goals" />,
     show.sleep && <SleepCard key="sleep" date={date} />,
     show.water && <WaterCard key="water" date={date} />,
     show.mood && <MoodCard key="mood" date={date} />,

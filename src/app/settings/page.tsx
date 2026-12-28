@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
-import { COLOR_THEMES, applyColorTheme } from '@/lib/themes';
+import { COLOR_THEMES, FLOWERS_EVENT, applyColorTheme, flowersEnabled, setFlowersPreference } from '@/lib/themes';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -323,6 +323,13 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const [settings, setSettings] = useState({ gymTracking: true, theme: 'default-green' });
   const [isLoading, setIsLoading] = useState(true);
+  const [flowers, setFlowers] = useState(false);
+  useEffect(() => {
+    const sync = () => setFlowers(flowersEnabled());
+    sync();
+    window.addEventListener(FLOWERS_EVENT, sync);
+    return () => window.removeEventListener(FLOWERS_EVENT, sync);
+  }, []);
   // Holds the full gym-settings blob (workout plan, nutrition logs, etc. — owned
   // by habits/page.tsx) so toggling gymTracking here never clobbers the rest of
   // it: `PATCH /habits/gym` replaces the whole blob on every call.
@@ -422,6 +429,13 @@ export default function SettingsPage() {
                                         </button>
                                     );
                                 })}
+                            </div>
+                            <div className="flex items-center justify-between gap-4 rounded-xl border p-3">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="flowers-switch" className="text-sm font-medium">Falling flowers</Label>
+                                    <p className="text-xs text-muted-foreground">Little flowers drifting down behind the page. On by default with Blossom.</p>
+                                </div>
+                                <Switch id="flowers-switch" checked={flowers} onCheckedChange={(v) => { setFlowers(v); setFlowersPreference(v); }} />
                             </div>
                         </div>
                     )}

@@ -51,6 +51,7 @@ import { useAuth, type AppUser } from '@/hooks/use-auth';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { apiFetch } from '@/lib/api-client';
 import { applyColorTheme } from '@/lib/themes';
+import { FlowerField } from '@/components/layout/FlowerField';
 
 type ApiNotification = {
   _id: string;
@@ -474,6 +475,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col min-h-screen">
       <ThemeController />
+      <FlowerField />
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b bg-background/95 px-4 sm:px-6 backdrop-blur-sm">
         <h1 className="font-headline text-lg font-bold text-primary">DayFlow</h1>
         <div className="flex-1" />

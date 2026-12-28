@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
 
-export type TodayWidget = 'plan' | 'sleep' | 'water' | 'mood' | 'money';
+export type TodayWidget = 'plan' | 'goals' | 'sleep' | 'water' | 'mood' | 'money';
 
 export interface Preferences {
   currency: string;
@@ -14,6 +14,7 @@ export interface Preferences {
 
 export const TODAY_WIDGETS: { id: TodayWidget; label: string }[] = [
   { id: 'plan', label: 'My day' },
+  { id: 'goals', label: 'Goals' },
   { id: 'sleep', label: 'Sleep' },
   { id: 'water', label: 'Water' },
   { id: 'mood', label: 'How are you?' },
@@ -25,7 +26,7 @@ export const CURRENCIES = ['$', '€', '£', '₹', '¥', '₩', 'A$', 'C$'];
 export const DEFAULT_PREFERENCES: Preferences = {
   currency: '$',
   targets: { sleepHours: 8, steps: 8000, studyMinutes: 60, activeMinutes: 30 },
-  today: { plan: true, sleep: true, water: true, mood: true, money: true },
+  today: { plan: true, goals: true, sleep: true, water: true, mood: true, money: true },
 };
 
 // Fills any missing key so older accounts (empty preferences) keep working.
