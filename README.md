@@ -99,11 +99,18 @@ cd backend && npm install && cd ..
 
 ### 2. Configure environment variables
 
-```bash
-cp backend/.env.example backend/.env   # then fill in your own values
+Create `backend/.env` with your own values (see [Environment Variables](#environment-variables)). The required ones are:
+
+```
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/dayflow?retryWrites=true&w=majority
+JWT_SECRET=<long random string>
+JWT_REFRESH_SECRET=<a different long random string>
+CRON_SECRET=<long random string>
+PASSWORD_ENCRYPTION_KEY=<long random string>   # encrypts Password Manager entries
+FRONTEND_URL=http://localhost:9002
 ```
 
-Create a `.env.local` in the project root:
+`.env` is git-ignored: never commit real keys. Create `.env.local` in the project root:
 
 ```
 NEXT_PUBLIC_BACKEND_URL=http://localhost:3001/api
@@ -115,8 +122,7 @@ See [Environment Variables](#environment-variables) below for what each value is
 
 ```bash
 cd backend
-npm run build
-npm run start
+npm run start:dev     # or: npm run build && npm run start
 ```
 
 Verify it's up: `curl http://localhost:3001/api/health/database` should return `{"status":"ok", ...}`.
@@ -124,16 +130,16 @@ Verify it's up: `curl http://localhost:3001/api/health/database` should return `
 ### 4. Run the frontend
 
 ```bash
-npx next dev --port 9002 --webpack
+npm run dev
 ```
 
-> **Note:** plain `npm run dev` will fail on this project. Next.js 16 defaults to the Turbopack bundler, which conflicts with the webpack-based PWA plugin already configured in `next.config.mjs`. The `--webpack` flag forces the same bundler the production build already uses.
+> The dev script runs `next dev --webpack`. Next.js 16 defaults to Turbopack, which conflicts with the webpack-based PWA plugin in `next.config.mjs`. Don't run `next build` while the dev server is running; they share the `.next` folder.
 
 Open **http://localhost:9002**.
 
 ## Environment Variables
 
-No real secret values are shown here — see `backend/.env.example` for the full list with placeholders.
+No real secret values are shown here.
 
 ### Backend (`backend/.env`)
 
@@ -146,6 +152,7 @@ No real secret values are shown here — see `backend/.env.example` for the full
 | `CRON_SECRET` | Bearer secret required to call the `/api/jobs/*` endpoints |
 | `RESEND_API_KEY` / `MAIL_FROM_ADDRESS` | Sending password-reset emails via Resend |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push delivery (optional — features degrade gracefully without them) |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` / `ANTHROPIC_API_KEY` | AI Study Companion (optional). Gemini and Groq have free tiers. If one provider is rate limited or down, the next configured one is used. `AI_PROVIDER` picks which goes first; `GEMINI_MODEL` / `GROQ_MODEL` / `ANTHROPIC_MODEL` override the model. |
 
 ### Frontend (`.env.local`)
 
@@ -164,11 +171,16 @@ All backend routes are prefixed with `/api`. Every route except auth/health requ
 | Users | `/api/users` | `GET/PATCH /me` |
 | Tasks | `/api/tasks` | full CRUD |
 | Expenses | `/api/expenses` | transactions CRUD, budget get/set |
-| Habits | `/api/habits` | habit list, gym tracker data |
+| Habits | `/api/habits` | habit list, gym tracker data, per-habit `POST`, `PATCH /:id`, `PATCH /:id/completions` |
 | Planner | `/api/planner` | weekly schedule get/set |
 | Notes | `/api/notes` | full CRUD |
 | Credentials | `/api/credentials` | password manager entries CRUD |
 | Notifications | `/api/notifications` | full CRUD |
+| Agenda | `/api/agenda` | dated items for the Today page (quick add) |
+| Journal | `/api/journal` | one entry per day: `GET`, `PUT/DELETE /:date` |
+| Health | `/api/health-logs` | daily sleep, steps, mood, food: `PUT` replaces, `PATCH /:date` merges |
+| Goals | `/api/goals` | goals with milestones, full CRUD |
+| Study | `/api/study` | sessions, `/subjects`, `/topics` (spaced revision at `/topics/:id/revise`), `/exams`, `/ai` |
 | Push | `/api/push` | subscription management |
 | Jobs | `/api/jobs` | cron-triggered reminder/hydration push (secret-protected, not JWT) |
 
@@ -178,7 +190,7 @@ A full technical write-up of the backend — architecture, every module, the JWT
 
 ## Known Limitations
 
-- **Password Manager entries are not encrypted** — stored as plain strings in MongoDB, only masked in the UI.
+- **Password Manager values are encrypted at rest** (AES-256-GCM, keyed by `PASSWORD_ENCRYPTION_KEY`). Losing or changing that key makes saved entries unreadable. Entries saved before encryption was added still load, and are encrypted the next time they are saved.
 - **Push notifications require VAPID keys to be generated and set** — without them, subscribe/test/reminder jobs run successfully but deliver nothing.
 - **Password-reset email delivery is sandboxed** on Resend until a custom sending domain is verified — it currently can only deliver to the developer's own verified address.
 - **No automated test suite** — the backend was verified manually against a running instance during development.
