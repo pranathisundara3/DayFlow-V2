@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils';
 const TARGET_FIELDS: { key: keyof Preferences['targets']; label: string; unit: string; max: number }[] = [
   { key: 'sleepHours', label: 'Sleep', unit: 'hours', max: 24 },
   { key: 'steps', label: 'Steps', unit: 'steps', max: 100000 },
-  { key: 'studyMinutes', label: 'Study', unit: 'minutes', max: 1440 },
+  { key: 'studyMinutes', label: 'Study per day', unit: 'minutes', max: 1440 },
+  { key: 'studyWeeklyHours', label: 'Study per week', unit: 'hours', max: 168 },
   { key: 'activeMinutes', label: 'Active time', unit: 'minutes', max: 1440 },
 ];
 

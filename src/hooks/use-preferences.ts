@@ -8,7 +8,7 @@ export type TodayWidget = 'plan' | 'goals' | 'sleep' | 'water' | 'mood' | 'money
 
 export interface Preferences {
   currency: string;
-  targets: { sleepHours: number; steps: number; studyMinutes: number; activeMinutes: number };
+  targets: { sleepHours: number; steps: number; studyMinutes: number; studyWeeklyHours: number; activeMinutes: number };
   today: Record<TodayWidget, boolean>;
 }
 
@@ -25,7 +25,7 @@ export const CURRENCIES = ['$', '€', '£', '₹', '¥', '₩', 'A$', 'C$'];
 
 export const DEFAULT_PREFERENCES: Preferences = {
   currency: '$',
-  targets: { sleepHours: 8, steps: 8000, studyMinutes: 60, activeMinutes: 30 },
+  targets: { sleepHours: 8, steps: 8000, studyMinutes: 60, studyWeeklyHours: 10, activeMinutes: 30 },
   today: { plan: true, goals: true, sleep: true, water: true, mood: true, money: true },
 };
 
