@@ -30,8 +30,9 @@ interface Provider {
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
 
 // Free-tier providers come first, so a free key is used when several are configured.
-// AI_PROVIDER=gemini|groq|anthropic forces a choice when more than one key is present.
-function resolveProvider(): Provider | null {
+// AI_PROVIDER=gemini|groq|anthropic moves one to the front. If a provider is rate limited or down,
+// the next configured one is tried automatically.
+function resolveProviders(): Provider[] {
   const env = (name: string) => process.env[name]?.trim() || '';
   const candidates: Provider[] = [
     { name: 'gemini', key: env('GEMINI_API_KEY'), model: env('GEMINI_MODEL') || GEMINI_MODELS[0] },
@@ -39,7 +40,8 @@ function resolveProvider(): Provider | null {
     { name: 'anthropic', key: env('ANTHROPIC_API_KEY'), model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5' },
   ].filter((c) => c.key) as Provider[];
   const forced = env('AI_PROVIDER').toLowerCase();
-  return candidates.find((c) => c.name === forced) ?? candidates[0] ?? null;
+  // A forced provider goes first; the rest remain as fallbacks.
+  return [...candidates.filter((c) => c.name === forced), ...candidates.filter((c) => c.name !== forced)];
 }
 
 const NOT_CONFIGURED = 'AI is not configured. Add GEMINI_API_KEY (free) or GROQ_API_KEY (free) to the backend .env.';
@@ -116,7 +118,7 @@ class UpstreamError extends Error {
     super(`${provider} responded with status ${status}`);
   }
 }
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 45_000;
 const RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
@@ -154,11 +156,11 @@ export class StudyAiService {
   private readonly hits = new Map<string, number[]>();
 
   isConfigured(): boolean {
-    return resolveProvider() !== null;
+    return resolveProviders().length > 0;
   }
 
   providerName(): ProviderName | null {
-    return resolveProvider()?.name ?? null;
+    return resolveProviders()[0]?.name ?? null;
   }
 
   private checkRateLimit(userId: string): void {
@@ -187,8 +189,8 @@ export class StudyAiService {
   }
 
   async run(userId: string, dto: AiRequestDto): Promise<{ mode: Mode; output: string }> {
-    const provider = resolveProvider();
-    if (!provider) throw new ServiceUnavailableException(NOT_CONFIGURED);
+    const providers = resolveProviders();
+    if (providers.length === 0) throw new ServiceUnavailableException(NOT_CONFIGURED);
     this.validate(dto);
     this.checkRateLimit(userId);
 
@@ -202,27 +204,32 @@ export class StudyAiService {
       lines.push(`<study_material>\n${dto.text.trim().replace(/<\/?\s*study_material\s*>/gi, '')}\n</study_material>`);
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    try {
-      const output = (
-        await callProvider(provider, `${BASE_PROMPT}${dto.text?.trim() ? ' ' + MATERIAL_PROMPT : ''}\n\n${modePrompt(dto.mode, count)}`, lines.join('\n\n'), controller.signal)
-      ).replace(ECHOED_MATERIAL, '').trim();
-      if (!output) throw new BadGatewayException('The AI service returned an empty response. Please try again.');
-      return { mode: dto.mode, output };
-    } catch (err) {
-      if (err instanceof HttpException) throw err;
-      // Log provider and status only; never the key or the upstream body.
-      if (err instanceof UpstreamError) {
-        this.logger.warn(`${err.provider} API responded with status ${err.status}`);
-        if (err.status === 429) throw new HttpException('The AI provider is busy or its free limit was reached. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
-      } else {
-        this.logger.warn(`AI call failed: ${(err as Error).name}`);
+    const system = `${BASE_PROMPT}${dto.text?.trim() ? ' ' + MATERIAL_PROMPT : ''}\n\n${modePrompt(dto.mode, count)}`;
+    const user = lines.join('\n\n');
+    let rateLimited = false;
+    for (const provider of providers) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      try {
+        const output = (await callProvider(provider, system, user, controller.signal)).replace(ECHOED_MATERIAL, '').trim();
+        if (output) return { mode: dto.mode, output };
+        this.logger.warn(`${provider.name} returned an empty response`);
+      } catch (err) {
+        // Log provider and status only; never the key or the upstream body.
+        if (err instanceof UpstreamError) {
+          this.logger.warn(`${err.provider} API responded with status ${err.status}`);
+          if (err.status === 429) rateLimited = true;
+        } else {
+          this.logger.warn(`${provider.name} call failed: ${(err as Error).name}`);
+        }
+      } finally {
+        clearTimeout(timer);
       }
-      throw new BadGatewayException('The AI service could not complete the request. Please try again.');
-    } finally {
-      clearTimeout(timer);
     }
+    if (rateLimited) {
+      throw new HttpException('The AI provider is busy or its free limit was reached. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    throw new BadGatewayException('The AI service could not complete the request. Please try again.');
   }
 }
 
