@@ -115,12 +115,14 @@ export function useStudyData() {
       // ---- subjects
       async addSubject(input: SubjectInput) {
         const doc = await apiFetch<StudySubject>('/study/subjects', { method: 'POST', body: json(input) });
-        setSubjects((cur) => [...cur, doc]);
+        setSubjects((cur) => [...cur, doc].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'accent' })));
         return doc;
       },
       async updateSubject(id: string, patch: Partial<SubjectInput>) {
         const doc = await apiFetch<StudySubject>(`/study/subjects/${id}`, { method: 'PATCH', body: json(patch) });
-        setSubjects((cur) => cur.map((s) => (s._id === id ? doc : s)));
+        setSubjects((cur) => cur.map((s) => (s._id === id ? doc : s)).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'accent' })));
+        // The server renames the subject on its linked sessions too.
+        if (patch.name !== undefined) setSessions((cur) => cur.map((s) => (s.subjectId === id ? { ...s, subject: doc.name } : s)));
         return doc;
       },
       async deleteSubject(id: string) {
@@ -166,6 +168,7 @@ export function useStudyData() {
         });
         try {
           await apiFetch(`/study/topics/${id}`, { method: 'DELETE' });
+          setSessions((cur) => cur.map((s) => (s.topicId === id ? { ...s, topicId: null } : s)));
         } catch (err) {
           if (removed) setTopics((cur) => [...cur, removed as StudyTopic]);
           throw err;

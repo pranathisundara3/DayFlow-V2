@@ -422,7 +422,14 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
               </Select>
             </div>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setDialogOpen(false);
+                  resetForm();
+                }}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={saving || !title.trim() || !date}>

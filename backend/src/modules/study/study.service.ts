@@ -24,6 +24,20 @@ function assertDate(date: string, field: string): void {
   if (!isValidDate(date)) throw new BadRequestException(`${field} must be a valid YYYY-MM-DD date`);
 }
 
+/** PartialType/IsOptional lets null through; reject it for fields that are not nullable. */
+function rejectNulls(dto: object, fields: string[]): void {
+  for (const field of fields) {
+    if ((dto as Record<string, unknown>)[field] === null) throw new BadRequestException(`${field} must not be null`);
+  }
+}
+
+/** Revision history is kept bounded so a topic document cannot grow forever. */
+const MAX_REVISION_LOG = 200;
+
+const SESSION_NON_NULL = ['date', 'subject', 'minutes', 'pausedMinutes', 'source', 'notes'];
+const SUBJECT_NON_NULL = ['name', 'plannedHours', 'weeklyTargetHours'];
+const EXAM_NON_NULL = ['title', 'date', 'type'];
+
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -63,6 +77,7 @@ export class StudyService {
   }
 
   async create(userId: string, dto: StudySessionDto) {
+    rejectNulls(dto, SESSION_NON_NULL);
     assertDate(dto.date, 'date');
     const data: Record<string, unknown> = { ...dto, userId };
     if (dto.subjectId) {
@@ -75,6 +90,7 @@ export class StudyService {
 
   async update(userId: string, id: string, dto: UpdateStudySessionDto) {
     assertObjectId(id, 'Study session');
+    rejectNulls(dto, SESSION_NON_NULL);
     if (dto.date !== undefined) assertDate(dto.date, 'date');
     if (dto.subjectId) await this.requireOwnedSubject(userId, dto.subjectId);
     if (dto.topicId) await this.requireOwnedTopic(userId, dto.topicId);
@@ -114,6 +130,7 @@ export class StudyService {
   }
 
   async createSubject(userId: string, dto: SubjectDto) {
+    rejectNulls(dto, SUBJECT_NON_NULL);
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('name must not be empty');
     await this.assertNameFree(userId, name);
@@ -129,6 +146,7 @@ export class StudyService {
 
   async updateSubject(userId: string, id: string, dto: UpdateSubjectDto) {
     assertObjectId(id, 'Subject');
+    rejectNulls(dto, SUBJECT_NON_NULL);
     const update = { ...dto };
     if (update.name !== undefined) {
       update.name = update.name.trim();
@@ -185,6 +203,7 @@ export class StudyService {
 
   async updateTopic(userId: string, id: string, dto: UpdateTopicDto) {
     assertObjectId(id, 'Topic');
+    rejectNulls(dto, ['name', 'completed', 'mastery', 'today']);
     const topic = await orNotFound(this.topics.findOne({ _id: id, userId }).exec(), 'Topic');
     const today = dto.today ?? todayUtc();
     assertDate(today, 'today');
@@ -194,7 +213,7 @@ export class StudyService {
       if (!name) throw new BadRequestException('name must not be empty');
       topic.name = name;
     }
-    if (dto.notes !== undefined) topic.notes = dto.notes;
+    if (dto.notes !== undefined) topic.notes = dto.notes ?? '';
 
     if (dto.mastery !== undefined) {
       topic.mastery = dto.mastery;
@@ -225,7 +244,7 @@ export class StudyService {
     topic.mastery = result.mastery;
     topic.lastRevised = result.lastRevised;
     topic.nextRevision = result.nextRevision;
-    topic.revisionLog = [...(topic.revisionLog ?? []), dto.date];
+    topic.revisionLog = [...(topic.revisionLog ?? []), dto.date].slice(-MAX_REVISION_LOG);
     topic.completed = true;
     await topic.save();
     return topic.toJSON();
@@ -246,6 +265,7 @@ export class StudyService {
   }
 
   async createExam(userId: string, dto: ExamDto) {
+    rejectNulls(dto, EXAM_NON_NULL);
     assertDate(dto.date, 'date');
     if (dto.subjectId) await this.requireOwnedSubject(userId, dto.subjectId);
     return this.exams.create({ ...dto, userId });
@@ -253,6 +273,7 @@ export class StudyService {
 
   async updateExam(userId: string, id: string, dto: UpdateExamDto) {
     assertObjectId(id, 'Exam');
+    rejectNulls(dto, EXAM_NON_NULL);
     if (dto.date !== undefined) assertDate(dto.date, 'date');
     if (dto.subjectId) await this.requireOwnedSubject(userId, dto.subjectId);
     return orNotFound(

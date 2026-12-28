@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { AlertCircle, Check, Pause, Pencil, Play, Square, Timer, Trash2, X } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -130,6 +130,7 @@ export function SessionsTab({ data }: { data: StudyData }) {
   const [pick, setPick] = useState<Pick>({ choice: '', other: '', topicId: '' });
   const [timerNotes, setTimerNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   // Mirror a restored timer into the picker.
   useEffect(() => {
@@ -150,6 +151,11 @@ export function SessionsTab({ data }: { data: StudyData }) {
   };
 
   const stopAndSave = async () => {
+    if (savingRef.current) return;
+    if (data.isLoading) {
+      toast({ title: 'Still loading', description: 'Wait a moment for your subjects to load, then save.' });
+      return;
+    }
     const snap = timer.snapshot();
     const minutes = Math.round(snap.focusedMs / 60000);
     if (minutes < 1) {
@@ -160,24 +166,34 @@ export function SessionsTab({ data }: { data: StudyData }) {
       }
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
+      // The subject/topic may have been deleted since the timer started; the API rejects unknown ids.
+      const subjectOk = !!snap.subjectId && data.subjects.some((s) => s._id === snap.subjectId);
+      const topicOk = subjectOk && !!snap.topicId && data.topics.some((t) => t._id === snap.topicId);
+      const saved = Math.min(1440, minutes);
       await data.addSession({
         date: snap.startDay || todayKey(),
-        subject: snap.subject,
-        subjectId: snap.subjectId,
-        topicId: snap.topicId,
-        minutes: Math.min(1440, minutes),
-        pausedMinutes: Math.round(snap.pausedMs / 60000),
+        subject: snap.subject.slice(0, 100),
+        subjectId: subjectOk ? snap.subjectId : null,
+        topicId: topicOk ? snap.topicId : null,
+        minutes: saved,
+        pausedMinutes: Math.min(1440, Math.round(snap.pausedMs / 60000)),
         source: 'timer',
         notes: timerNotes.trim() || undefined,
       });
-      toast({ title: `Saved ${formatDuration(minutes)} of ${snap.subject}` });
+      toast(
+        minutes > saved
+          ? { title: `Saved ${formatDuration(saved)} of ${snap.subject}`, description: 'A single session can hold at most 24 hours, so the rest was not saved.' }
+          : { title: `Saved ${formatDuration(minutes)} of ${snap.subject}` },
+      );
       timer.reset();
       setTimerNotes('');
     } catch (err) {
       toast({ variant: 'destructive', title: 'Could not save session', description: errMsg(err, 'Your timer is still running, try again.') });
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

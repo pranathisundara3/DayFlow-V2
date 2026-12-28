@@ -55,6 +55,10 @@ export class StudyAiService {
 
   private checkRateLimit(userId: string): void {
     const now = Date.now();
+    // Prune idle users so the map cannot grow without bound.
+    for (const [key, times] of this.hits) {
+      if (key !== userId && times.every((t) => now - t >= RATE_WINDOW_MS)) this.hits.delete(key);
+    }
     const recent = (this.hits.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
     if (recent.length >= RATE_LIMIT) {
       this.hits.set(userId, recent);
@@ -84,9 +88,13 @@ export class StudyAiService {
 
     const count = dto.count ?? 5;
     const lines: string[] = [];
-    if (dto.subject?.trim()) lines.push(`Subject: ${dto.subject.trim()}`);
-    if (dto.topic?.trim()) lines.push(`Topic: ${dto.topic.trim()}`);
-    if (dto.text?.trim()) lines.push(`<study_material>\n${dto.text.trim()}\n</study_material>`);
+    const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim();
+    if (dto.subject?.trim()) lines.push(`Subject: ${oneLine(dto.subject)}`);
+    if (dto.topic?.trim()) lines.push(`Topic: ${oneLine(dto.topic)}`);
+    // Strip the delimiter tags so pasted text cannot break out of the data block.
+    if (dto.text?.trim()) {
+      lines.push(`<study_material>\n${dto.text.trim().replace(/<\/?\s*study_material\s*>/gi, '')}\n</study_material>`);
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -101,7 +109,7 @@ export class StudyAiService {
         },
         body: JSON.stringify({
           model: process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL,
-          max_tokens: 1500,
+          max_tokens: 3000,
           system: `${BASE_PROMPT}\n\n${modePrompt(dto.mode, count)}`,
           messages: [{ role: 'user', content: lines.join('\n\n') }],
         }),
@@ -113,7 +121,7 @@ export class StudyAiService {
       }
       const data = (await response.json()) as { content?: { type: string; text?: string }[] };
       const output = (data.content ?? [])
-        .filter((block) => block.type === 'text' && block.text)
+        .filter((block) => block.type === 'text' && typeof block.text === 'string' && block.text)
         .map((block) => block.text)
         .join('\n')
         .trim();

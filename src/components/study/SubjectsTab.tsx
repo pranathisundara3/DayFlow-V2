@@ -46,14 +46,17 @@ function Bar({ value, label }: { value: number; label: string }) {
 }
 
 /** Number that commits on blur/Enter. */
-function NumberField({ label, value, onCommit }: { label: string; value: number; onCommit: (n: number) => void }) {
+function NumberField({ label, value, max, onCommit }: { label: string; value: number; max: number; onCommit: (n: number) => Promise<unknown> | void }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
   const commit = () => {
-    const n = Math.max(0, Math.min(10000, Number(text)));
+    const n = Math.max(0, Math.min(max, Number(text)));
     if (!Number.isFinite(n) || text.trim() === '') return setText(String(value));
-    if (n !== value) onCommit(n);
-    else setText(String(value));
+    if (n !== value) {
+      setText(String(n));
+      // Put the old value back when the save fails, otherwise the box shows a number that was never stored.
+      Promise.resolve(onCommit(n)).catch(() => setText(String(value)));
+    } else setText(String(value));
   };
   return (
     <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -61,6 +64,7 @@ function NumberField({ label, value, onCommit }: { label: string; value: number;
       <input
         type="number"
         min={0}
+        max={max}
         step={0.5}
         inputMode="decimal"
         value={text}
@@ -88,7 +92,10 @@ function TopicRow({ topic, data, onError }: { topic: StudyTopic; data: StudyData
       setBusy(false);
     }
   };
+  const finished = useRef(false);
   const saveName = () => {
+    if (finished.current) return;
+    finished.current = true;
     setEditing(false);
     const n = name.trim();
     if (!n || n === topic.name) return setName(topic.name);
@@ -111,11 +118,13 @@ function TopicRow({ topic, data, onError }: { topic: StudyTopic; data: StudyData
             autoFocus
             value={name}
             aria-label="Topic name"
+            maxLength={150}
             onChange={(e) => setName(e.target.value)}
             onBlur={saveName}
             onKeyDown={(e) => {
               if (e.key === 'Enter') saveName();
               if (e.key === 'Escape') {
+                finished.current = true;
                 setName(topic.name);
                 setEditing(false);
               }
@@ -123,7 +132,14 @@ function TopicRow({ topic, data, onError }: { topic: StudyTopic; data: StudyData
             className="w-full rounded-lg border border-border/70 bg-background px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-primary/40"
           />
         ) : (
-          <button type="button" onClick={() => setEditing(true)} title="Click to rename" className={cn('block max-w-full truncate text-left text-sm hover:underline', topic.completed && 'text-muted-foreground line-through')}>
+          <button
+            type="button"
+            onClick={() => {
+              finished.current = false;
+              setName(topic.name);
+              setEditing(true);
+            }}
+            title="Click to rename" className={cn('block max-w-full truncate text-left text-sm hover:underline', topic.completed && 'text-muted-foreground line-through')}>
             {topic.name}
           </button>
         )}
@@ -158,7 +174,11 @@ function SubjectCard({ subject, data, focused, onError, onDelete }: { subject: S
   const syl = syllabusProgress(topics);
   const counts = masteryCounts(topics);
 
-  const patch = (p: { plannedHours?: number; weeklyTargetHours?: number }) => data.updateSubject(subject._id, p).catch((e) => onError(e, 'Could not update subject'));
+  const patch = (p: { plannedHours?: number; weeklyTargetHours?: number }) =>
+    data.updateSubject(subject._id, p).catch((e) => {
+      onError(e, 'Could not update subject');
+      throw e;
+    });
 
   const lines = [...new Set(draft.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))];
 
@@ -166,10 +186,16 @@ function SubjectCard({ subject, data, focused, onError, onDelete }: { subject: S
     const names = lines.slice(0, MAX_BULK);
     if (!names.length || adding) return;
     setAdding(true);
+    let added = 0;
     try {
-      for (const name of names) await data.addTopic({ subjectId: subject._id, name: name.slice(0, 200) });
+      for (const name of names) {
+        await data.addTopic({ subjectId: subject._id, name: name.slice(0, 150) });
+        added++;
+      }
       setDraft('');
     } catch (e) {
+      // Keep only the lines that were not saved so a retry does not duplicate topics.
+      setDraft(lines.slice(added).join('\n'));
       onError(e, 'Could not add topics');
     } finally {
       setAdding(false);
@@ -185,8 +211,8 @@ function SubjectCard({ subject, data, focused, onError, onDelete }: { subject: S
         <div className="min-w-0 flex-1 space-y-2">
           <h3 className="truncate text-base font-semibold">{subject.name}</h3>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            <NumberField label="Planned" value={subject.plannedHours} onCommit={(n) => patch({ plannedHours: n })} />
-            <NumberField label="Weekly target" value={subject.weeklyTargetHours} onCommit={(n) => patch({ weeklyTargetHours: n })} />
+            <NumberField label="Planned" value={subject.plannedHours} max={10000} onCommit={(n) => patch({ plannedHours: n })} />
+            <NumberField label="Weekly target" value={subject.weeklyTargetHours} max={168} onCommit={(n) => patch({ weeklyTargetHours: n })} />
           </div>
         </div>
         <button type="button" aria-label={`Delete subject ${subject.name}`} onClick={() => onDelete(subject)} className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive">
@@ -269,7 +295,11 @@ export function SubjectsTab({ data, focusSubjectId }: { data: StudyData; focusSu
     if (!n || saving) return;
     setSaving(true);
     try {
-      await data.addSubject({ name: n, plannedHours: Math.max(0, Number(planned) || 0), weeklyTargetHours: Math.max(0, Number(weekly) || 0) });
+      await data.addSubject({
+        name: n,
+        plannedHours: Math.min(10000, Math.max(0, Number(planned) || 0)),
+        weeklyTargetHours: Math.min(168, Math.max(0, Number(weekly) || 0)),
+      });
       setName('');
       setPlanned('');
       setWeekly('');

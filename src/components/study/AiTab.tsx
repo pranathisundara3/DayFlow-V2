@@ -140,8 +140,11 @@ export function AiTab({ data }: { data: StudyData }) {
   const subjects = data.subjects;
   const topics = data.topics;
   const subject = subjects.find((s) => s._id === subjectId);
-  const topicsForSubject = useMemo(() => (subjectId ? topics.filter((t) => t.subjectId === subjectId) : topics), [topics, subjectId]);
+  // A subject/topic deleted elsewhere must not leave the pickers stuck on a value that no longer exists.
+  const subjectValue = subject ? subjectId : '';
+  const topicsForSubject = useMemo(() => (subjectValue ? topics.filter((t) => t.subjectId === subjectValue) : topics), [topics, subjectValue]);
   const chosenTopic = topics.find((t) => t._id === topicId);
+  const topicValue = chosenTopic ? topicId : '';
   const topicName = (chosenTopic?.name ?? freeTopic).trim();
   const weak = useMemo(() => weakTopics(topics).slice(0, 6), [topics]);
 
@@ -334,21 +337,21 @@ export function AiTab({ data }: { data: StudyData }) {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
               Subject
-              <select className={fieldCls} value={subjectId} onChange={(e) => pickSubject(e.target.value)}>
+              <select className={fieldCls} value={subjectValue} onChange={(e) => pickSubject(e.target.value)}>
                 <option value="">Any subject</option>
                 {subjects.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
               </select>
             </label>
             <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
               Topic
-              <select className={fieldCls} value={topicId} onChange={(e) => pickTopic(e.target.value)}>
+              <select className={fieldCls} value={topicValue} onChange={(e) => pickTopic(e.target.value)}>
                 <option value="">{topicsForSubject.length ? 'Pick a topic…' : 'No topics yet'}</option>
                 {topicsForSubject.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
               </select>
             </label>
           </div>
 
-          {!topicId && (
+          {!topicValue && (
             <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
               Or type a topic
               <input
@@ -371,7 +374,7 @@ export function AiTab({ data }: { data: StudyData }) {
                     onClick={() => pickTopic(t._id)}
                     className={cn(
                       'max-w-full truncate rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      topicId === t._id ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted',
+                      topicValue === t._id ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted',
                     )}
                   >
                     {t.name}
