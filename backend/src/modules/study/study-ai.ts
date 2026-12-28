@@ -28,6 +28,7 @@ interface Provider {
 // Google retires Gemini models regularly. Without GEMINI_MODEL set, the next model is tried
 // when one is no longer available (404) or overloaded (503).
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 
 // Free-tier providers come first, so a free key is used when several are configured.
 // AI_PROVIDER=gemini|groq|anthropic moves one to the front. If a provider is rate limited or down,
@@ -36,7 +37,7 @@ function resolveProviders(): Provider[] {
   const env = (name: string) => process.env[name]?.trim() || '';
   const candidates: Provider[] = [
     { name: 'gemini', key: env('GEMINI_API_KEY'), model: env('GEMINI_MODEL') || GEMINI_MODELS[0] },
-    { name: 'groq', key: env('GROQ_API_KEY'), model: env('GROQ_MODEL') || 'llama-3.3-70b-versatile' },
+    { name: 'groq', key: env('GROQ_API_KEY'), model: env('GROQ_MODEL') || GROQ_MODELS[0] },
     { name: 'anthropic', key: env('ANTHROPIC_API_KEY'), model: env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5' },
   ].filter((c) => c.key) as Provider[];
   const forced = env('AI_PROVIDER').toLowerCase();
@@ -93,24 +94,34 @@ async function callProvider(provider: Provider, system: string, user: string, si
     throw new UpstreamError(provider.name, lastStatus || 502);
   }
 
-  // Groq speaks the OpenAI chat-completions format.
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    signal,
-    headers: { authorization: `Bearer ${provider.key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: provider.model,
-      max_tokens: MAX_TOKENS,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-    }),
-  });
-  if (!response.ok) throw new UpstreamError(provider.name, response.status);
-  const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
-  const content = data.choices?.[0]?.message?.content;
-  return typeof content === 'string' ? content : '';
+  // Groq speaks the OpenAI chat-completions format. Like Gemini, the next model is tried
+  // when one has been retired (404) or is overloaded (503).
+  const models = process.env.GROQ_MODEL?.trim() ? [provider.model] : GROQ_MODELS;
+  let lastStatus = 0;
+  for (const model of models) {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      signal,
+      headers: { authorization: `Bearer ${provider.key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        max_tokens: MAX_TOKENS,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+      }),
+    });
+    if (response.status === 404 || response.status === 503) {
+      lastStatus = response.status;
+      continue;
+    }
+    if (!response.ok) throw new UpstreamError(provider.name, response.status);
+    const data = (await response.json()) as { choices?: { message?: { content?: unknown } }[] };
+    const content = data.choices?.[0]?.message?.content;
+    return typeof content === 'string' ? content : '';
+  }
+  throw new UpstreamError(provider.name, lastStatus || 502);
 }
 
 class UpstreamError extends Error {
