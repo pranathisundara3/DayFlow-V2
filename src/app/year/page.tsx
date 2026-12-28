@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
-type Source = 'habits' | 'expenses' | 'notes' | 'tasks';
+type Source = 'habits' | 'expenses' | 'notes' | 'tasks' | 'journal' | 'study' | 'health';
 type DayLog = Partial<Record<Source, number>>;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -20,12 +20,17 @@ const SOURCE_LABEL: Record<Source, string> = {
   expenses: 'expenses logged',
   notes: 'notes written',
   tasks: 'tasks done',
+  journal: 'journal entries',
+  study: 'study sessions',
+  health: 'health check-ins',
 };
 
 type HabitDoc = { completions?: Record<string, boolean | number> };
 type ExpenseDoc = { date: string };
 type NoteDoc = { createdAt: string };
 type TaskDoc = { completed: boolean; updatedAt: string };
+type DatedDoc = { date: string };
+type StudyDoc = DatedDoc & { minutes: number };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayKey = (year: number, month: number, day: number) => `${year}-${pad(month + 1)}-${pad(day)}`;
@@ -60,8 +65,12 @@ export default function YearPage() {
       apiFetch<ExpenseDoc[]>('/expenses/transactions'),
       apiFetch<NoteDoc[]>('/notes'),
       apiFetch<TaskDoc[]>('/tasks'),
+      // The newer trackers are optional: a failure there must not blank the whole year.
+      apiFetch<DatedDoc[]>('/journal').catch(() => [] as DatedDoc[]),
+      apiFetch<StudyDoc[]>('/study').catch(() => [] as StudyDoc[]),
+      apiFetch<DatedDoc[]>('/health-logs').catch(() => [] as DatedDoc[]),
     ])
-      .then(([habits, expenses, notes, tasks]) => {
+      .then(([habits, expenses, notes, tasks, journal, study, health]) => {
         if (cancelled) return;
         const next: Record<string, DayLog> = {};
         const bump = (day: string, source: Source) => {
@@ -76,6 +85,9 @@ export default function YearPage() {
         expenses.forEach((e) => bump(e.date.slice(0, 10), 'expenses'));
         notes.forEach((n) => bump(localKey(n.createdAt), 'notes'));
         tasks.filter((t) => t.completed).forEach((t) => bump(localKey(t.updatedAt), 'tasks'));
+        journal.forEach((j) => bump(j.date, 'journal'));
+        study.forEach((s) => bump(s.date, 'study'));
+        health.forEach((h) => bump(h.date, 'health'));
         setLogs(next);
         setFailed(false);
       })
@@ -94,7 +106,7 @@ export default function YearPage() {
   const today = format(new Date(), 'yyyy-MM-dd');
 
   const stats = useMemo(() => {
-    const totals: Record<Source, number> = { habits: 0, expenses: 0, notes: 0, tasks: 0 };
+    const totals: Record<Source, number> = { habits: 0, expenses: 0, notes: 0, tasks: 0, journal: 0, study: 0, health: 0 };
     let daysLogged = 0;
     let best = 0;
     let run = 0;
@@ -144,6 +156,9 @@ export default function YearPage() {
     ['Expenses logged', stats.totals.expenses],
     ['Notes written', stats.totals.notes],
     ['Tasks done', stats.totals.tasks],
+    ['Journal entries', stats.totals.journal],
+    ['Study sessions', stats.totals.study],
+    ['Health check-ins', stats.totals.health],
   ];
 
   return (

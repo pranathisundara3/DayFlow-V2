@@ -19,6 +19,10 @@ import {
   UserRound,
   Bell,
   Loader2,
+  Target,
+  GraduationCap,
+  HeartPulse,
+  BookOpen,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -71,6 +75,10 @@ const navItems = [
   { href: '/habits', icon: CheckCircle2, label: 'Habits' },
   { href: '/notes', icon: StickyNote, label: 'Notes' },
   { href: '/year', icon: CalendarDays, label: 'My year' },
+  { href: '/goals', icon: Target, label: 'Goals' },
+  { href: '/study', icon: GraduationCap, label: 'Study' },
+  { href: '/health', icon: HeartPulse, label: 'Health' },
+  { href: '/journal', icon: BookOpen, label: 'Journal' },
   { href: '/me', icon: UserRound, label: 'Me' },
 ];
 

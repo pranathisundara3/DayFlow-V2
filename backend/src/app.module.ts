@@ -13,6 +13,10 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { PushModule } from './modules/push/push.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { HealthModule } from './modules/health/health.module';
+import { JournalModule } from './modules/journal/journal.module';
+import { StudyModule } from './modules/study/study.module';
+import { HealthLogsModule } from './modules/health-logs/health-logs.module';
+import { GoalsModule } from './modules/goals/goals.module';
 
 function validateEnvironment(config: Record<string, unknown>) {
   const required = ['MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
@@ -49,6 +53,10 @@ function validateEnvironment(config: Record<string, unknown>) {
     PushModule,
     JobsModule,
     HealthModule,
+    JournalModule,
+    StudyModule,
+    HealthLogsModule,
+    GoalsModule,
   ],
 })
 export class AppModule {}
