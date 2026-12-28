@@ -18,8 +18,14 @@ async function bootstrap() {
   app.use(cookieParser());
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new HttpExceptionFilter());
+  // FRONTEND_URL may list several origins, comma separated. Outside production, any
+  // localhost / 127.0.0.1 / private-network address is accepted too, so the site works
+  // however it is opened while developing.
+  const allowed = config.get<string>('FRONTEND_URL', 'http://localhost:9002').split(',').map((o) => o.trim());
+  const devOrigin = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/;
+  const isProduction = config.get<string>('NODE_ENV') === 'production';
   app.enableCors({
-    origin: config.get<string>('FRONTEND_URL', 'http://localhost:9002'),
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => callback(null, !origin || allowed.includes(origin) || (!isProduction && devOrigin.test(origin))),
     credentials: true,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
