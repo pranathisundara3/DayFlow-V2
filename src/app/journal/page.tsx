@@ -86,7 +86,7 @@ export default function JournalPage() {
     setText(current?.text ?? '');
     const g = current?.gratitude ?? [];
     setGratitude([g[0] ?? '', g[1] ?? '', g[2] ?? '']);
-  }, [current]);
+  }, [current, date]);
 
   const streak = useMemo(() => computeStreak(new Set(entries.map((e) => e.date))), [entries]);
 

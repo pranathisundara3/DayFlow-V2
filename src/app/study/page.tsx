@@ -129,8 +129,8 @@ export default function StudyPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const mins = parseInt(minutes, 10);
-    if (!subject.trim() || isNaN(mins) || mins < 1 || mins > 1440) {
-      toast({ variant: 'destructive', title: 'Check the form', description: 'Enter a subject and minutes between 1 and 1440.' });
+    if (!subject.trim() || isNaN(mins) || mins < 1 || mins > 1440 || !date) {
+      toast({ variant: 'destructive', title: 'Check the form', description: 'Enter a subject, a date and minutes between 1 and 1440.' });
       return;
     }
     const body = { date, subject: subject.trim(), minutes: mins, notes: notes.trim() };
@@ -154,13 +154,13 @@ export default function StudyPage() {
   };
 
   const handleDelete = async (id: string) => {
-    const previous = sessions;
+    const removed = sessions.find((s) => s._id === id);
     setSessions((prev) => prev.filter((s) => s._id !== id));
     if (editingId === id) resetForm();
     try {
       await apiFetch(`/study/${id}`, { method: 'DELETE' });
     } catch (err) {
-      setSessions(previous);
+      if (removed) setSessions((prev) => (prev.some((s) => s._id === id) ? prev : [...prev, removed]));
       showError(err, 'Failed to delete session.');
     }
   };
@@ -175,14 +175,15 @@ export default function StudyPage() {
   };
 
   const stopTimer = () => {
-    const mins = Math.max(1, Math.round(elapsed / 60));
+    const secs = timerStart === null ? elapsed : Math.floor((Date.now() - timerStart) / 1000);
+    const mins = Math.max(1, Math.round(secs / 60));
     setTimerStart(null);
     setElapsed(0);
     setMinutes(String(Math.min(1440, mins)));
     setDate(todayStr());
   };
 
-  const recent = sessions.slice(0, 20);
+  const recent = useMemo(() => [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20), [sessions]);
 
   return (
     <AppLayout>

@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, Injectable, Module, Param, Put, UseGuards } from '@nestjs/common';
 import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Model, Types } from 'mongoose';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -54,6 +54,7 @@ class UpsertJournalDto {
   title?: string;
 
   @IsString()
+  @Matches(/\S/, { message: 'text must not be empty' })
   @MaxLength(10000)
   text!: string;
 
@@ -73,7 +74,7 @@ class JournalService {
     return this.model.find({ userId }).sort({ date: -1 }).lean().exec();
   }
 
-  upsert(userId: string, date: string, dto: UpsertJournalDto) {
+  async upsert(userId: string, date: string, dto: UpsertJournalDto) {
     const update: Record<string, unknown> = {
       $set: { text: dto.text, gratitude: dto.gratitude ?? [] },
       $setOnInsert: { userId, date },
@@ -85,10 +86,18 @@ class JournalService {
     else (update.$set as Record<string, unknown>).title = dto.title;
     if (Object.keys(unset).length) update.$unset = unset;
 
-    return this.model
-      .findOneAndUpdate({ userId, date }, update, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true })
-      .lean()
-      .exec();
+    const run = () =>
+      this.model
+        .findOneAndUpdate({ userId, date }, update, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true })
+        .lean()
+        .exec();
+    try {
+      return await run();
+    } catch (err) {
+      // Concurrent upserts for the same day can race on the unique index; the retry then updates the existing doc.
+      if ((err as { code?: number }).code === 11000) return run();
+      throw err;
+    }
   }
 
   remove(userId: string, date: string) {

@@ -204,6 +204,16 @@ export default function HealthPage() {
         energy: form.energy ?? undefined,
         notes: form.notes.trim() || undefined,
       };
+      // Only the last HISTORY_DAYS are loaded, and PUT replaces the whole day, so saving an
+      // older date could silently wipe an existing log we never fetched.
+      if (date < toDateKey(subDays(new Date(), HISTORY_DAYS)) || date > todayKey) {
+        toast({
+          variant: 'destructive',
+          title: 'Date out of range',
+          description: `Pick a date within the last ${HISTORY_DAYS} days, up to today.`,
+        });
+        return;
+      }
       const checks: [string, number | undefined, number, number, boolean][] = [
         ['Sleep', body.sleepHours, 0, 24, false],
         ['Steps', body.steps, 0, 200000, true],
@@ -232,7 +242,7 @@ export default function HealthPage() {
         setIsSaving(false);
       }
     },
-    [form, date, toast],
+    [form, date, todayKey, toast],
   );
 
   const handleDelete = useCallback(
@@ -292,6 +302,7 @@ export default function HealthPage() {
                       id="health-date"
                       type="date"
                       value={date}
+                      min={toDateKey(subDays(new Date(), HISTORY_DAYS))}
                       max={todayKey}
                       onChange={(e) => e.target.value && setDate(e.target.value)}
                     />
@@ -381,7 +392,7 @@ export default function HealthPage() {
                     <BarChart data={chartData} margin={{ left: -20, right: 4, top: 4 }}>
                       <CartesianGrid vertical={false} />
                       <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-                      <YAxis tickLine={false} axisLine={false} domain={[0, (max: number) => Math.max(max, sleepTarget)]} />
+                      <YAxis tickLine={false} axisLine={false} domain={[0, (max: number) => Math.max(Number.isFinite(max) ? max : 0, sleepTarget)]} />
                       <ChartTooltip content={<ChartTooltipContent />} />
                       <ReferenceLine y={sleepTarget} className="stroke-muted-foreground" strokeDasharray="4 4" />
                       <Bar dataKey="sleep" fill="var(--color-sleep)" radius={3} />
@@ -394,7 +405,7 @@ export default function HealthPage() {
                     <BarChart data={chartData} margin={{ left: -10, right: 4, top: 4 }}>
                       <CartesianGrid vertical={false} />
                       <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-                      <YAxis tickLine={false} axisLine={false} domain={[0, (max: number) => Math.max(max, stepsTarget)]} />
+                      <YAxis tickLine={false} axisLine={false} domain={[0, (max: number) => Math.max(Number.isFinite(max) ? max : 0, stepsTarget)]} />
                       <ChartTooltip content={<ChartTooltipContent />} />
                       <ReferenceLine y={stepsTarget} className="stroke-muted-foreground" strokeDasharray="4 4" />
                       <Bar dataKey="steps" fill="var(--color-steps)" radius={3} />

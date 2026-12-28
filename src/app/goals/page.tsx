@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { CheckCircle2, Pause, Pencil, Play, PlusCircle, Target, Trash2, X } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -39,7 +39,7 @@ type Goal = {
   title: string;
   description?: string;
   category: Category;
-  targetDate?: string;
+  targetDate?: string | null;
   status: Status;
   milestones: Milestone[];
   createdAt: string;
@@ -48,7 +48,7 @@ type GoalInput = {
   title: string;
   description?: string;
   category: Category;
-  targetDate?: string;
+  targetDate?: string | null;
   milestones: Milestone[];
 };
 
@@ -116,7 +116,8 @@ function GoalDialog({
       title: title.trim(),
       description: description.trim(),
       category,
-      targetDate: targetDate || undefined,
+      // null (not undefined) so clearing the date on edit is actually sent to the API.
+      targetDate: targetDate || null,
       milestones: milestones.filter((m) => m.text.trim()).map((m) => ({ text: m.text.trim(), done: m.done })),
     });
   };
@@ -321,15 +322,20 @@ export default function GoalsPage() {
     };
   }, [user, fail]);
 
+  // Latest request number per goal, so a slow older response can't overwrite a newer edit.
+  const patchSeq = useRef<Record<string, number>>({});
+
   const patch = async (goal: Goal, body: Partial<Goal>, errTitle: string) => {
-    const previous = goals;
+    const seq = (patchSeq.current[goal._id] = (patchSeq.current[goal._id] ?? 0) + 1);
+    const isLatest = () => patchSeq.current[goal._id] === seq;
     setGoals((prev) => prev.map((g) => (g._id === goal._id ? { ...g, ...body } : g)));
     try {
       const saved = await apiFetch<Goal>(`/goals/${goal._id}`, { method: 'PATCH', body: JSON.stringify(body) });
-      setGoals((prev) => prev.map((g) => (g._id === saved._id ? saved : g)));
+      if (isLatest()) setGoals((prev) => prev.map((g) => (g._id === saved._id ? saved : g)));
       return true;
     } catch (err) {
-      setGoals(previous);
+      // Roll back only this goal, and only if nothing newer has been applied to it.
+      if (isLatest()) setGoals((prev) => prev.map((g) => (g._id === goal._id ? goal : g)));
       fail(errTitle, err);
       return false;
     }

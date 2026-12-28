@@ -132,8 +132,19 @@ class HealthLogsService {
     return this.model.find(filter).sort({ date: -1 }).lean().exec();
   }
 
-  upsert(userId: string, date: string, dto: UpsertHealthLogDto) {
+  async upsert(userId: string, date: string, dto: UpsertHealthLogDto) {
     assertValidDate(date);
+    try {
+      return await this.upsertOnce(userId, date, dto);
+    } catch (err) {
+      // Two concurrent first-time upserts can both try to insert; the loser hits the
+      // unique index. The document exists now, so a retry takes the update path.
+      if ((err as { code?: number }).code === 11000) return this.upsertOnce(userId, date, dto);
+      throw err;
+    }
+  }
+
+  private upsertOnce(userId: string, date: string, dto: UpsertHealthLogDto) {
     // PUT replaces the day's metrics: fields left out of the body are cleared.
     const fields = ['sleepHours', 'steps', 'activeMinutes', 'weightKg', 'mood', 'energy', 'notes'] as const;
     const $set: Record<string, unknown> = {};

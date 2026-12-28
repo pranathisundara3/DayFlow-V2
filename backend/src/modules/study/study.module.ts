@@ -64,6 +64,7 @@ class StudyService {
   }
 
   update(userId: string, id: string, dto: UpdateStudySessionDto) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Study session not found');
     return orNotFound(
       this.sessions.findOneAndUpdate({ _id: id, userId }, dto, { new: true, runValidators: true }).exec(),
       'Study session',
@@ -71,6 +72,7 @@ class StudyService {
   }
 
   async remove(userId: string, id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Study session not found');
     const result = await this.sessions.deleteOne({ _id: id, userId }).exec();
     if (result.deletedCount === 0) throw new NotFoundException('Study session not found');
     return { deleted: true };

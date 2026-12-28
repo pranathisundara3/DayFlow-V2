@@ -28,7 +28,7 @@ const TARGET_FIELDS: { key: keyof Preferences['targets']; label: string; unit: s
 ];
 
 export default function MePage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { toast } = useToast();
   const { preferences, isLoading, save } = usePreferences();
   const [draft, setDraft] = useState<Preferences>(DEFAULT_PREFERENCES);
@@ -36,8 +36,10 @@ export default function MePage() {
   const [savingTargets, setSavingTargets] = useState(false);
   const [savingName, setSavingName] = useState(false);
 
-  useEffect(() => setDraft(preferences), [preferences]);
-  useEffect(() => setUsername(user?.displayName ?? ''), [user]);
+  // Only the targets are edited in a draft; syncing on `targets` keeps unsaved edits
+  // intact when a Today toggle or the currency changes the rest of the preferences.
+  useEffect(() => setDraft((d) => ({ ...d, targets: preferences.targets })), [preferences.targets]);
+  useEffect(() => setUsername(user?.displayName ?? ''), [user?.displayName]);
 
   const fail = (what: string) => toast({ variant: 'destructive', title: 'Error', description: `Could not save ${what}.` });
 
@@ -47,6 +49,8 @@ export default function MePage() {
     setSavingName(true);
     try {
       await apiFetch('/users/me', { method: 'PATCH', body: JSON.stringify({ username: trimmed }) });
+      // Refresh so user.displayName matches the saved name (disables Save, updates the header).
+      await refreshUser();
       toast({ title: 'Name saved' });
     } catch {
       fail('your name');
@@ -58,7 +62,8 @@ export default function MePage() {
   const saveTargets = async () => {
     setSavingTargets(true);
     try {
-      await save(draft);
+      const { targets } = draft;
+      await save((prev) => ({ ...prev, targets }));
       toast({ title: 'Targets saved' });
     } catch {
       fail('your targets');
@@ -69,7 +74,7 @@ export default function MePage() {
 
   const toggleWidget = async (id: keyof Preferences['today'], on: boolean) => {
     try {
-      await save({ ...preferences, today: { ...preferences.today, [id]: on } });
+      await save((prev) => ({ ...prev, today: { ...prev.today, [id]: on } }));
     } catch {
       fail('that setting');
     }
@@ -77,7 +82,7 @@ export default function MePage() {
 
   const chooseCurrency = async (currency: string) => {
     try {
-      await save({ ...preferences, currency });
+      await save((prev) => ({ ...prev, currency }));
     } catch {
       fail('your currency');
     }

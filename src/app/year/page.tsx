@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { format, getDaysInMonth } from 'date-fns';
+import { differenceInCalendarDays, format, getDaysInMonth } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -139,8 +139,9 @@ export default function YearPage() {
     const now = new Date();
     if (year === now.getFullYear()) {
       const start = new Date(year, 0, 1);
-      const dayOfYear = Math.floor((now.getTime() - start.getTime()) / 86400000) + 1;
-      const total = (new Date(year + 1, 0, 1).getTime() - start.getTime()) / 86400000;
+      // Calendar-day maths: raw millisecond division drifts by an hour across DST changes.
+      const dayOfYear = differenceInCalendarDays(now, start) + 1;
+      const total = differenceInCalendarDays(new Date(year + 1, 0, 1), start);
       return `Day ${dayOfYear} of ${total}. Every square is a day waiting to be filled.`;
     }
     return year > now.getFullYear()
