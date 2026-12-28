@@ -1357,10 +1357,13 @@ export default function HabitsPage() {
             if (cancelled) return;
 
             let loadedHabits = habitsRes.map(mapApiHabit);
-            if (loadedHabits.length === 0) {
-                // First-time user: seed the default habit set (this also creates the
-                // special synced habits the Gym Tracker relies on).
-                loadedHabits = P_HABITS;
+            // The Today page can create habits (e.g. Water) before this page is ever opened,
+            // so "first time" means the Gym Tracker's synced habits are missing, not "list is empty".
+            const gymIcons = ['Dumbbell', 'Pill', 'Beef'];
+            if (!loadedHabits.some((h) => gymIcons.includes(h.icon))) {
+                // Seed the default set (the special synced habits the Gym Tracker relies on),
+                // keeping anything the user already has, including its completions.
+                loadedHabits = [...loadedHabits, ...P_HABITS.filter((d) => !loadedHabits.some((h) => h.icon === d.icon))];
                 apiFetch<ApiHabit[]>('/habits', {
                     method: 'PATCH',
                     body: JSON.stringify(loadedHabits.map(stripHabitForApi)),

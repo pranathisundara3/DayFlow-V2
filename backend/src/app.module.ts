@@ -17,6 +17,7 @@ import { JournalModule } from './modules/journal/journal.module';
 import { StudyModule } from './modules/study/study.module';
 import { HealthLogsModule } from './modules/health-logs/health-logs.module';
 import { GoalsModule } from './modules/goals/goals.module';
+import { AgendaModule } from './modules/agenda/agenda.module';
 
 function validateEnvironment(config: Record<string, unknown>) {
   const required = ['MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
@@ -57,6 +58,7 @@ function validateEnvironment(config: Record<string, unknown>) {
     StudyModule,
     HealthLogsModule,
     GoalsModule,
+    AgendaModule,
   ],
 })
 export class AppModule {}

@@ -114,7 +114,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 // Wide screens: a vertical sidebar like the planner reference.
 function SideNav() {
   return (
-    <aside className="fixed left-0 top-14 bottom-0 z-20 hidden w-60 overflow-y-auto border-r bg-sidebar p-4 md:block">
+    <aside className="fixed left-3 top-[4.25rem] bottom-3 z-20 hidden w-56 overflow-y-auto rounded-3xl border border-border/60 bg-sidebar/80 p-4 shadow-sm backdrop-blur-md md:block">
+      <div className="mb-4 px-2">
+        <p className="font-headline text-2xl font-bold leading-none">{new Date().getFullYear()}</p>
+        <p className="text-xs text-muted-foreground">My planner</p>
+      </div>
       <NavLinks />
     </aside>
   );
@@ -477,7 +481,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <HeaderCalendar />
         <UserNav user={user} username={username} photoURL={photoURL} onLogout={handleLogout} />
       </header>
-      <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6 md:pl-[17rem]">
+      <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6 md:pl-[16.5rem]">
         {children}
       </main>
       <SideNav />

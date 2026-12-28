@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
 
-export type TodayWidget = 'water' | 'plan' | 'money' | 'tasks';
+export type TodayWidget = 'plan' | 'tasks' | 'sleep' | 'water' | 'habits' | 'mood' | 'food' | 'money';
 
 export interface Preferences {
   currency: string;
@@ -13,10 +13,14 @@ export interface Preferences {
 }
 
 export const TODAY_WIDGETS: { id: TodayWidget; label: string }[] = [
-  { id: 'water', label: 'Water' },
-  { id: 'plan', label: "Today's plan" },
-  { id: 'money', label: 'Money' },
+  { id: 'plan', label: 'My day' },
   { id: 'tasks', label: 'Priorities and to-dos' },
+  { id: 'sleep', label: 'Sleep' },
+  { id: 'water', label: 'Water' },
+  { id: 'habits', label: 'Habits' },
+  { id: 'mood', label: 'How are you?' },
+  { id: 'food', label: 'Food' },
+  { id: 'money', label: 'Money' },
 ];
 
 export const CURRENCIES = ['$', '€', '£', '₹', '¥', '₩', 'A$', 'C$'];
@@ -24,7 +28,7 @@ export const CURRENCIES = ['$', '€', '£', '₹', '¥', '₩', 'A$', 'C$'];
 export const DEFAULT_PREFERENCES: Preferences = {
   currency: '$',
   targets: { sleepHours: 8, steps: 8000, studyMinutes: 60, activeMinutes: 30 },
-  today: { water: true, plan: true, money: true, tasks: true },
+  today: { plan: true, tasks: true, sleep: true, water: true, habits: true, mood: true, food: true, money: true },
 };
 
 // Fills any missing key so older accounts (empty preferences) keep working.
