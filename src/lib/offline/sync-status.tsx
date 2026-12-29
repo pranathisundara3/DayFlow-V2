@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { CloudOff, RefreshCw, Cloud, CloudAlert } from 'lucide-react';
 import { useOfflineDb } from '@/hooks/use-synced-collection';
 import { cn } from '@/lib/utils';
+import { useHttpOfflineStatus } from './http/status';
 import type { SyncStatus } from './types';
 
 const IDLE: SyncStatus = { online: true, syncing: false, pending: 0, lastSyncedAt: null, error: null };
@@ -21,8 +22,11 @@ export function useSyncStatus(): SyncStatus {
 /** Small header pill: Offline / Syncing / N pending / Synced / Sync issue. Renders nothing while signed out. */
 export function SyncBadge({ className }: { className?: string }) {
   const db = useOfflineDb();
-  const s = useSyncStatus();
+  const base = useSyncStatus();
+  const http = useHttpOfflineStatus();
   if (!db) return null;
+  // queued writes from the HTTP offline layer count as pending too
+  const s: SyncStatus = { ...base, pending: base.pending + http.pending, online: base.online && http.online };
 
   let label: string;
   let Icon = Cloud;
@@ -35,12 +39,19 @@ export function SyncBadge({ className }: { className?: string }) {
     label = 'Syncing';
     Icon = RefreshCw;
     tone = 'text-primary';
+  } else if (http.failed.length > 0 && !s.error) {
+    label = `${http.failed.length} change${http.failed.length === 1 ? '' : 's'} not saved`;
+    Icon = CloudAlert;
+    tone = 'text-destructive';
   } else if (s.error) {
     label = s.pending > 0 ? `${s.pending} pending` : 'Sync issue';
     Icon = CloudAlert;
     tone = 'text-destructive';
   } else if (s.pending > 0) {
     label = `${s.pending} pending`;
+  } else if (http.stale) {
+    label = 'Showing saved data';
+    Icon = CloudOff;
   } else {
     label = 'Online';
   }

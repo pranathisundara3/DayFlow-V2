@@ -4,6 +4,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import * as api from '@/lib/api-client';
+import { getLastUser, getStoredRefresh, setLastUser } from '@/lib/native/auth-storage';
+import { isNative } from '@/lib/native/env';
 
 export interface AppUser {
   uid: string;
@@ -50,7 +52,9 @@ function fromApiUser(apiUser: api.ApiUser): AppUser {
 
 async function loadCurrentUser(): Promise<AppUser> {
   const apiUser = await api.fetchCurrentUser();
-  return fromApiUser(apiUser);
+  const appUser = fromApiUser(apiUser);
+  setLastUser(appUser); // native only: lets the app open offline with the last known profile
+  return appUser;
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -62,17 +66,53 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let cancelled = false;
     (async () => {
       const token = await api.refreshSession();
+      let restored = false;
       if (token) {
         try {
           const appUser = await loadCurrentUser();
           if (!cancelled) setUser(appUser);
+          restored = true;
         } catch (error) {
           console.error('Failed to restore session:', error);
         }
       }
+      // Native + offline (or server unreachable): a stored refresh token survives anything but a real 401, so keep
+      // the user signed in with the last known profile and re-authenticate in the background.
+      if (!restored && isNative() && getStoredRefresh()) {
+        const cached = getLastUser<AppUser>();
+        if (cached && !cancelled) {
+          setUser(cached);
+          pendingBackground = true;
+        }
+      }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+
+    let pendingBackground = false;
+    const retry = async () => {
+      if (!pendingBackground || cancelled) return;
+      if (!getStoredRefresh()) { pendingBackground = false; setUser(null); return; }
+      const token = await api.refreshSession();
+      if (cancelled) return;
+      if (token) {
+        try {
+          setUser(await loadCurrentUser());
+          pendingBackground = false;
+        } catch {
+          // still offline; try again on the next trigger
+        }
+      } else if (!getStoredRefresh()) {
+        pendingBackground = false; // the server rejected the token: signed out for real
+        setUser(null);
+      }
+    };
+    const timer = isNative() ? setInterval(() => void retry(), 30000) : null;
+    window.addEventListener('online', retry);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', retry);
+      if (timer) clearInterval(timer);
+    };
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
@@ -92,6 +132,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signOutUser = useCallback(async () => {
     await api.logout();
+    setLastUser(null);
     setUser(null);
   }, []);
 

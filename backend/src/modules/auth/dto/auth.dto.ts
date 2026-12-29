@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -58,4 +58,13 @@ export class ResetPasswordDto {
   @MinLength(6)
   @MaxLength(128)
   newPassword!: string;
+}
+
+// Optional body for native clients that cannot keep the httpOnly refresh cookie.
+export class RefreshTokenDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(4096)
+  refreshToken?: string;
 }

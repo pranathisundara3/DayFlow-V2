@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api-client';
+import { setHttpOfflineUser } from './http';
 import { ChangeBus, SyncedCollection } from './collection';
 import { openLocalStore, type LocalStore } from './local-store';
 import { SyncEngine } from './sync-engine';
@@ -50,6 +51,7 @@ const activeListeners = new Set<() => void>();
 /** Opens (or reuses) the offline database for this user and starts syncing. Switching users stops the previous one. */
 export function openOfflineDb(userId: string): Promise<OfflineDb> {
   if (active?.userId === userId) return active.promise;
+  setHttpOfflineUser(userId);
   void closeOfflineDb();
   const promise = (async () => {
     const store = await openLocalStore(userId);
@@ -69,6 +71,7 @@ export function openOfflineDb(userId: string): Promise<OfflineDb> {
 export async function closeOfflineDb(): Promise<void> {
   const current = active;
   active = null;
+  setHttpOfflineUser(null);
   if (current) {
     try {
       (await current.promise).close();

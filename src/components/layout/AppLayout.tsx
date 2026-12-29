@@ -54,6 +54,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { apiFetch } from '@/lib/api-client';
 import { applyColorTheme } from '@/lib/themes';
 import { FlowerField } from '@/components/layout/FlowerField';
+import { NativeBoot } from '@/components/native/NativeBoot';
 import { SyncBadge } from '@/lib/offline/sync-status';
 
 type ApiNotification = {
@@ -481,6 +482,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="flex flex-col min-h-screen">
       <ThemeController />
       <FlowerField />
+      <NativeBoot />
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b bg-background/95 px-4 sm:px-6 backdrop-blur-sm">
         <h1 className="font-headline text-lg font-bold text-primary">DayFlow</h1>
         <div className="flex-1" />

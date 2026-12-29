@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthService } from './auth.service';
-import { ChangeEmailDto, ChangePasswordDto, LoginDto, RegisterDto, RequestPasswordResetDto, ResetPasswordDto } from './dto/auth.dto';
+import { ChangeEmailDto, ChangePasswordDto, LoginDto, RefreshTokenDto, RegisterDto, RequestPasswordResetDto, ResetPasswordDto } from './dto/auth.dto';
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/api/auth';
@@ -14,38 +14,38 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('register')
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
+  async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { accessToken, refreshToken } = await this.auth.register(dto);
     this.setRefreshCookie(res, refreshToken);
-    return { accessToken };
+    return this.tokenBody(req, accessToken, refreshToken);
   }
 
   @Post('login')
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { accessToken, refreshToken } = await this.auth.login(dto);
     this.setRefreshCookie(res, refreshToken);
-    return { accessToken };
+    return this.tokenBody(req, accessToken, refreshToken);
   }
 
   @Post('guest')
-  async guest(@Res({ passthrough: true }) res: Response) {
+  async guest(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { accessToken, refreshToken } = await this.auth.guest();
     this.setRefreshCookie(res, refreshToken);
-    return { accessToken };
+    return this.tokenBody(req, accessToken, refreshToken);
   }
 
   @Post('refresh')
-  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const token = req.cookies?.[REFRESH_COOKIE];
+  async refresh(@Body() dto: RefreshTokenDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = this.readRefreshToken(req, dto);
     if (!token) throw new UnauthorizedException('Missing refresh token');
     const { accessToken, refreshToken } = await this.auth.refresh(token);
     this.setRefreshCookie(res, refreshToken);
-    return { accessToken };
+    return this.tokenBody(req, accessToken, refreshToken);
   }
 
   @Post('logout')
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const token = req.cookies?.[REFRESH_COOKIE];
+  async logout(@Body() dto: RefreshTokenDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = this.readRefreshToken(req, dto);
     await this.auth.logout(token);
     res.clearCookie(REFRESH_COOKIE, { path: REFRESH_COOKIE_PATH });
     return { success: true };
@@ -77,6 +77,24 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   changePassword(@CurrentUser() user: { sub: string }, @Body() dto: ChangePasswordDto) {
     return this.auth.changePassword(user.sub, dto);
+  }
+
+  private isNative(req: Request) {
+    return req.headers['x-client'] === 'native';
+  }
+
+  // Native webviews (cross-site http origin) cannot store the cookie, so they also get the
+  // token in the body. Web requests (no x-client header) are unchanged.
+  private tokenBody(req: Request, accessToken: string, refreshToken: string) {
+    return this.isNative(req) ? { accessToken, refreshToken } : { accessToken };
+  }
+
+  // Cookie first; body/header are honoured only for native clients and only without a cookie.
+  private readRefreshToken(req: Request, dto?: RefreshTokenDto): string | undefined {
+    const cookie = req.cookies?.[REFRESH_COOKIE];
+    if (cookie || !this.isNative(req)) return cookie;
+    const header = req.headers['x-refresh-token'];
+    return dto?.refreshToken || (typeof header === 'string' && header ? header : undefined);
   }
 
   private setRefreshCookie(res: Response, token: string) {

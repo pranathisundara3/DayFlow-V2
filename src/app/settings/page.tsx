@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
 import { COLOR_THEMES, FLOWERS_EVENT, applyColorTheme, flowersEnabled, setFlowersPreference } from '@/lib/themes';
 import { Check } from 'lucide-react';
+import { ReminderSettings } from '@/components/native/ReminderSettings';
 import { cn } from '@/lib/utils';
 
 // Strips server-generated fields so a backed-up item can be POSTed back as a
@@ -457,6 +458,7 @@ export default function SettingsPage() {
                 </CardContent>
             </Card>
             
+            <ReminderSettings />
             <PushNotificationManager />
 
             <BackupAndRestore />
