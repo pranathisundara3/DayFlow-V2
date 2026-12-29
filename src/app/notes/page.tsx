@@ -172,7 +172,7 @@ function EditNoteCard({ note, onSave, onCancel, onDelete }: { note: Note; onSave
 
 function NoteCard({ note, onEdit, onView }: { note: Note; onEdit: () => void; onView: () => void }) {
   return (
-    <Card className="flex flex-col group-[.is-grid]:h-80 hover:shadow-lg transition-shadow duration-300 group-[.is-list]:flex-row group-[.is-list]:items-center group-[.is-list]:p-3">
+    <Card className="flex flex-col group-[.is-grid]:min-h-[9rem] group-[.is-grid]:max-h-72 hover:shadow-lg transition-shadow duration-300 group-[.is-list]:flex-row group-[.is-list]:items-center group-[.is-list]:p-3">
       <div onClick={onView} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onView(); } }} role="button" tabIndex={0} aria-label={`Open ${note.title}`} className="cursor-pointer flex-grow flex flex-col min-h-0 min-w-0">
           <CardHeader className="group-[.is-list]:p-0">
             <CardTitle className="font-headline text-lg break-words group-[.is-list]:text-base group-[.is-list]:truncate">{note.title}</CardTitle>

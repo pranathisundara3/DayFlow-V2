@@ -31,6 +31,11 @@ export default function StudyPage() {
     }
   }, []);
 
+  // Keep the selected tab visible in the scrollable tab strip (it can be wider than a phone screen).
+  useEffect(() => {
+    document.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [tab]);
+
   const changeTab = (value: string) => {
     setTab(value as TabId);
     try {

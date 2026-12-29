@@ -48,7 +48,7 @@ export function SyncBadge({ className }: { className?: string }) {
     Icon = CloudAlert;
     tone = 'text-destructive';
   } else if (s.error) {
-    label = s.pending > 0 ? `${s.pending} pending` : 'Sync issue';
+    label = s.pending > 0 ? `${s.pending} pending` : s.online ? 'Reconnecting…' : 'Sync issue';
     Icon = CloudAlert;
     tone = 'text-destructive';
   } else if (s.pending > 0) {

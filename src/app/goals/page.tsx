@@ -160,7 +160,7 @@ function GoalDialog({
             <Textarea id="goal-desc" value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label>Milestones</Label>
+            <Label className="block">Milestones</Label>
             {milestones.map((m, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Input
