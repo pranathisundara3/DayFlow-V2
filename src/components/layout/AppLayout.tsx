@@ -24,6 +24,8 @@ import {
   HeartPulse,
   BookOpen,
   Menu,
+  Mic,
+  Sparkles,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -52,6 +54,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { apiFetch } from '@/lib/api-client';
 import { applyColorTheme } from '@/lib/themes';
 import { FlowerField } from '@/components/layout/FlowerField';
+import { SyncBadge } from '@/lib/offline/sync-status';
 
 type ApiNotification = {
   _id: string;
@@ -82,6 +85,8 @@ const navItems = [
   { href: '/study', icon: GraduationCap, label: 'Study' },
   { href: '/health', icon: HeartPulse, label: 'Health' },
   { href: '/journal', icon: BookOpen, label: 'Journal' },
+  { href: '/capture', icon: Mic, label: 'Capture' },
+  { href: '/ask', icon: Sparkles, label: 'Ask notes' },
   { href: '/me', icon: UserRound, label: 'Me' },
 ];
 
@@ -479,6 +484,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b bg-background/95 px-4 sm:px-6 backdrop-blur-sm">
         <h1 className="font-headline text-lg font-bold text-primary">DayFlow</h1>
         <div className="flex-1" />
+        <SyncBadge />
         <NotificationBell />
         <HeaderCalendar />
         <UserNav user={user} username={username} photoURL={photoURL} onLogout={handleLogout} />

@@ -18,6 +18,8 @@ import { StudyModule } from './modules/study/study.module';
 import { HealthLogsModule } from './modules/health-logs/health-logs.module';
 import { GoalsModule } from './modules/goals/goals.module';
 import { AgendaModule } from './modules/agenda/agenda.module';
+import { SyncModule } from './modules/sync/sync.module';
+import { RagModule } from './modules/rag/rag.module';
 
 function validateEnvironment(config: Record<string, unknown>) {
   const required = ['MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
@@ -59,6 +61,8 @@ function validateEnvironment(config: Record<string, unknown>) {
     HealthLogsModule,
     GoalsModule,
     AgendaModule,
+    SyncModule,
+    RagModule,
   ],
 })
 export class AppModule {}

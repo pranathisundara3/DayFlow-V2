@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { apiFetch } from '@/lib/api-client';
+import { useSyncedCollection } from '@/hooks/use-synced-collection';
+import { AGENDA_COLLECTION, type AgendaFields } from '@/lib/offline/agenda';
 import { toDateKey } from '@/lib/quick-add-parse';
 import { cn } from '@/lib/utils';
 
@@ -24,30 +25,18 @@ function weekOf(date: string): Date[] {
   return Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
 }
 
-export function WeekStrip({ date, onChange, refreshKey }: WeekStripProps) {
+export function WeekStrip({ date, onChange }: WeekStripProps) {
   const days = useMemo(() => weekOf(date), [date]);
   const first = toDateKey(days[0]);
   const last = toDateKey(days[6]);
   const todayKey = toDateKey(new Date());
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const selectedRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    let stale = false;
-    apiFetch<{ date: string }[]>(`/agenda?from=${first}&to=${last}`)
-      .then((items) => {
-        if (stale) return;
-        const next: Record<string, number> = {};
-        for (const it of items) next[it.date] = (next[it.date] ?? 0) + 1;
-        setCounts(next);
-      })
-      .catch(() => {
-        if (!stale) setCounts({});
-      });
-    return () => {
-      stale = true;
-    };
-  }, [first, last, refreshKey]);
+  const { items } = useSyncedCollection<AgendaFields>(AGENDA_COLLECTION, { where: (i) => i.date >= first && i.date <= last, filterKey: `${first}|${last}` });
+  const counts = useMemo(() => {
+    const next: Record<string, number> = {};
+    for (const it of items) next[it.date] = (next[it.date] ?? 0) + 1;
+    return next;
+  }, [items]);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });

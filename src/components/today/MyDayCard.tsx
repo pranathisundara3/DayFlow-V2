@@ -1,9 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarDays, Check, Repeat, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
+import { useSyncedCollection } from '@/hooks/use-synced-collection';
+import { AGENDA_COLLECTION, type AgendaFields } from '@/lib/offline/agenda';
+import type { Entity } from '@/lib/offline/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { PlannerItem } from '@/types';
@@ -16,13 +19,7 @@ interface MyDayCardProps {
   onChanged?: () => void;
 }
 
-interface AgendaItem {
-  _id: string;
-  date: string;
-  title: string;
-  time?: string;
-  done: boolean;
-}
+type AgendaItem = Entity<AgendaFields>;
 
 function formatTime(time: string): string {
   const [h, m] = time.split(':').map(Number);
@@ -36,59 +33,60 @@ function byTime(a: AgendaItem, b: AgendaItem): number {
   return 0;
 }
 
-export function MyDayCard({ date, refreshKey, onChanged }: MyDayCardProps) {
+export function MyDayCard({ date, onChanged }: MyDayCardProps) {
   const { toast } = useToast();
-  const [items, setItems] = useState<AgendaItem[]>([]);
   const [routine, setRoutine] = useState<PlannerItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const requestId = useRef(0);
+  const [routineLoaded, setRoutineLoaded] = useState(false);
+  const { items, loading: agendaLoading, collection } = useSyncedCollection<AgendaFields>(AGENDA_COLLECTION, {
+    where: (i) => i.date === date,
+    filterKey: date,
+    sort: byTime,
+  });
 
-  const load = useCallback(async () => {
-    const id = ++requestId.current;
-    setLoading(true);
+  // The weekly routine still comes from the server; offline (or slow) it is simply skipped.
+  useEffect(() => {
+    let stale = false;
+    setRoutineLoaded(false);
     const [y, m, d] = date.split('-').map(Number);
     const weekday = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long' });
-    try {
-      const [agenda, planner] = await Promise.all([
-        apiFetch<AgendaItem[]>(`/agenda?from=${date}&to=${date}`),
-        apiFetch<{ days: Record<string, PlannerItem[]> }>('/planner').catch(() => ({ days: {} as Record<string, PlannerItem[]> })),
-      ]);
-      if (id !== requestId.current) return;
-      setItems([...agenda].sort(byTime));
-      const key = Object.keys(planner.days ?? {}).find((k) => k.toLowerCase() === weekday.toLowerCase());
-      setRoutine([...(key ? planner.days[key] : [])].sort((a, b) => a.startTime.localeCompare(b.startTime)));
-    } catch (err) {
-      if (id !== requestId.current) return;
-      toast({ variant: 'destructive', title: 'Could not load your day', description: err instanceof Error ? err.message : undefined });
-    } finally {
-      if (id === requestId.current) setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    apiFetch<{ days: Record<string, PlannerItem[]> }>('/planner', { signal: controller.signal })
+      .then((planner) => {
+        if (stale) return;
+        const key = Object.keys(planner.days ?? {}).find((k) => k.toLowerCase() === weekday.toLowerCase());
+        setRoutine([...(key ? planner.days[key] : [])].sort((a, b) => a.startTime.localeCompare(b.startTime)));
+      })
+      .catch(() => {
+        if (!stale) setRoutine([]);
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        if (!stale) setRoutineLoaded(true);
+      });
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [date]);
 
-  useEffect(() => {
-    load();
-  }, [load, refreshKey]);
+  const loading = agendaLoading || !routineLoaded;
 
   const toggle = async (item: AgendaItem) => {
-    const next = !item.done;
-    setItems((prev) => prev.map((i) => (i._id === item._id ? { ...i, done: next } : i)));
     try {
-      await apiFetch(`/agenda/${item._id}`, { method: 'PATCH', body: JSON.stringify({ done: next }) });
+      await collection?.update(item.id, { done: !item.done });
+      onChanged?.();
     } catch (err) {
-      setItems((prev) => prev.map((i) => (i._id === item._id ? { ...i, done: item.done } : i)));
       toast({ variant: 'destructive', title: 'Could not update item', description: err instanceof Error ? err.message : undefined });
     }
   };
 
   const remove = async (item: AgendaItem) => {
-    const snapshot = items;
-    setItems((prev) => prev.filter((i) => i._id !== item._id));
     try {
-      await apiFetch(`/agenda/${item._id}`, { method: 'DELETE' });
+      await collection?.remove(item.id);
       onChanged?.();
     } catch (err) {
-      setItems(snapshot);
       toast({ variant: 'destructive', title: 'Could not delete item', description: err instanceof Error ? err.message : undefined });
     }
   };
@@ -113,7 +111,7 @@ export function MyDayCard({ date, refreshKey, onChanged }: MyDayCardProps) {
             <ul className="space-y-2">
               {items.map((item) => (
                 <li
-                  key={item._id}
+                  key={item.id}
                   className="group animate-fade-up flex items-center gap-3 rounded-2xl bg-muted/50 px-3 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-muted motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <button

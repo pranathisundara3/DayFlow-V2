@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/api-client';
+import { useSyncedCollection } from '@/hooks/use-synced-collection';
+import { AGENDA_COLLECTION, type AgendaFields } from '@/lib/offline/agenda';
 import { toDateKey } from '@/lib/quick-add-parse';
 
 interface DayHeaderProps {
@@ -16,28 +17,14 @@ function parseKey(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function DayHeader({ date, name, refreshKey }: DayHeaderProps) {
-  const [count, setCount] = useState<number | null>(null);
+export function DayHeader({ date, name }: DayHeaderProps) {
+  const { items, loading } = useSyncedCollection<AgendaFields>(AGENDA_COLLECTION, { where: (i) => i.date === date, filterKey: date });
+  const count = loading ? null : items.length;
   const [hour, setHour] = useState<number | null>(null);
 
   useEffect(() => {
     setHour(new Date().getHours());
   }, []);
-
-  useEffect(() => {
-    let stale = false;
-    setCount(null);
-    apiFetch<{ _id: string }[]>(`/agenda?from=${date}&to=${date}`)
-      .then((items) => {
-        if (!stale) setCount(items.length);
-      })
-      .catch(() => {
-        if (!stale) setCount(null);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [date, refreshKey]);
 
   const d = parseKey(date);
   const isToday = date === toDateKey(new Date());
