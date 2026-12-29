@@ -92,7 +92,7 @@ const navItems = [
 ];
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
+  const pathname = usePathname().replace(/\/+$/, '') || '/';
   return (
     <ul className="flex flex-col gap-1">
       {navItems.map((item) => {
@@ -135,7 +135,7 @@ function SideNav() {
 const MOBILE_PRIMARY = ['/dashboard', '/habits', '/year', '/goals'];
 
 function BottomNav() {
-  const pathname = usePathname();
+  const pathname = usePathname().replace(/\/+$/, '') || '/';
   const [open, setOpen] = useState(false);
   const primary = navItems.filter((item) => MOBILE_PRIMARY.includes(item.href));
   const moreActive = !MOBILE_PRIMARY.includes(pathname);

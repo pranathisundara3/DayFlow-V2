@@ -28,6 +28,14 @@ It's a full-stack project: a **Next.js** frontend and a separate **NestJS + Mong
 - **Notifications** — in-app reminders, plus optional browser Web Push notifications
 - **Password Manager** — stores login credentials per site/service
 - **Profile & Settings** — username/avatar, theme, and account security
+- **Today dashboard** — week strip, natural-language quick add ("dentist tue 4pm"), and My day, Goals, Sleep, Water, Mood and Money cards that can be hidden from the Me page
+- **Study** — focus timer with pause/resume, subjects with planned hours, topics and mastery levels, time vs syllabus progress, heatmap and streaks, spaced-repetition revision, exams, and an AI companion (explain, summarize, quiz)
+- **Journal, Goals, Health, My year** — daily journal, goals with milestones, daily health logs, a yearly activity grid
+- **Ask my notes** — retrieval-augmented answers from your notes, journal, study notes and goals: chunks are embedded with Gemini, stored and searched on the device, and the best matches are sent to an AI that cites its sources
+- **Capture** — turn typed, spoken or photographed text into proposals (agenda, expense, note) that you confirm
+- **Themes** — nine colour themes (including an animated Blossom theme)
+- **Offline-first** — agenda is a local-first store that syncs; all other pages read from a cache and queue changes while offline
+- **Native app** — Tauri 2 build for Android (and Windows) with native reminders and a native login flow
 
 ## Tech Stack
 
@@ -40,6 +48,9 @@ It's a full-stack project: a **Next.js** frontend and a separate **NestJS + Mong
 | Email | [Resend](https://resend.com) (password-reset emails) |
 | Push | Web Push API (VAPID) |
 | PWA | `@ducanh2912/next-pwa` |
+| Native | Tauri 2 (Rust): Android first, Windows; static export of the Next.js app |
+| AI | Gemini and Groq (free tiers) with automatic fallback, optional Anthropic; embeddings via Gemini |
+| On-device | Cactus engine (Whistle speech-to-text on Android); other on-device models in progress |
 
 ## Architecture
 
@@ -181,8 +192,16 @@ All backend routes are prefixed with `/api`. Every route except auth/health requ
 | Health | `/api/health-logs` | daily sleep, steps, mood, food: `PUT` replaces, `PATCH /:date` merges |
 | Goals | `/api/goals` | goals with milestones, full CRUD |
 | Study | `/api/study` | sessions, `/subjects`, `/topics` (spaced revision at `/topics/:id/revise`), `/exams`, `/ai` |
+| Sync | `/api/sync` | `POST /push`, `GET /pull?since=` generic last-write-wins sync (agenda) |
+| Ask my notes | `/api/rag` | `POST /embed`, `POST /ask`, `GET /status` |
 | Push | `/api/push` | subscription management |
 | Jobs | `/api/jobs` | cron-triggered reminder/hydration push (secret-protected, not JWT) |
+
+## Native app (Android / Windows)
+
+The Tauri project lives in `src-tauri/`. See [`docs/NATIVE.md`](docs/NATIVE.md) for prerequisites, the commands to run on a phone, and the Android-specific patches. In short: install Rust and the Visual Studio C++ Build Tools, set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME`, then `npm run tauri:android:init` and `npm run tauri:android:build -- --debug --target aarch64 --apk`. For development on a USB-connected phone, run `adb reverse tcp:3001 tcp:3001` so the app can reach the backend on your PC.
+
+The on-device engine contract (speech, OCR, extraction) is in `src/lib/ondevice/NATIVE_CONTRACT.md`. Native speech currently exists only in the Android build because Cactus's Windows binaries do not link with the MSVC toolchain.
 
 ## Documentation
 
@@ -193,6 +212,9 @@ A full technical write-up of the backend — architecture, every module, the JWT
 - **Password Manager values are encrypted at rest** (AES-256-GCM, keyed by `PASSWORD_ENCRYPTION_KEY`). Losing or changing that key makes saved entries unreadable. Entries saved before encryption was added still load, and are encrypted the next time they are saved.
 - **Push notifications require VAPID keys to be generated and set** — without them, subscribe/test/reminder jobs run successfully but deliver nothing.
 - **Password-reset email delivery is sandboxed** on Resend until a custom sending domain is verified — it currently can only deliver to the developer's own verified address.
+- **Offline support is partial:** the agenda is fully local-first; other pages work offline through a read cache and a write queue (some server-computed actions, login, account changes and all AI features need internet). It has been tested against a fake server, not yet at length on a device.
+- **On-device models:** only Whistle speech-to-text is wired (Android). Whistle supports English, German, French, Spanish, Italian, Dutch and Polish, not Indian languages.
+- **Native refresh token** is kept in app storage; moving it to the Android Keystore is still to do.
 - **No automated test suite** — the backend was verified manually against a running instance during development.
 
 See the PDF guide's final section for the complete list.

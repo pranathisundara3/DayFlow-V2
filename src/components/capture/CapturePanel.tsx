@@ -40,6 +40,7 @@ export function CapturePanel() {
   const voice = useVoiceInput(engines, (t, src) => { append(t); setNote(src === 'native' ? 'Transcribed on-device.' : 'Transcribed by the browser speech service (usually online).'); });
   const listening = voice.state === 'listening';
   const sttOk = !!engines?.stt;
+  const ocrHint = engines?.nativeBridge ? 'On-device OCR is not installed yet.' : 'Needs the DayFlow app (on-device OCR)';
 
   const onUnderstand = async () => {
     if (!engines || !text.trim()) return;
@@ -143,11 +144,11 @@ export function CapturePanel() {
             disabled={!engines?.ocr || working === 'ocr'}
             onClick={() => fileRef.current?.click()}
             aria-label="Read text from a photo"
-            title={engines?.ocr ? undefined : 'Needs the DayFlow app (on-device OCR)'}
+            title={engines?.ocr ? undefined : ocrHint}
           >
             {working === 'ocr' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
           </button>
-          {!loading && !engines?.ocr && <span className="text-xs text-muted-foreground">Needs the DayFlow app (on-device OCR)</span>}
+          {!loading && !engines?.ocr && <span className="text-xs text-muted-foreground">{ocrHint}</span>}
 
           <div className="ml-auto flex gap-2">
             {text && <Button variant="ghost" size="sm" onClick={() => { setText(''); setItems(null); setNote(null); }}><X className="mr-1 h-4 w-4" />Clear</Button>}
@@ -157,7 +158,7 @@ export function CapturePanel() {
           </div>
         </div>
         {!sttOk && !loading && <p className="text-xs text-muted-foreground">{engines?.status.stt.note}</p>}
-        {engines?.stt?.source === 'browser' && <p className="text-xs text-muted-foreground">Voice uses your browser&apos;s speech service, which usually needs internet. Install the DayFlow app for on-device speech.</p>}
+        {engines?.stt?.source === 'browser' && <p className="text-xs text-muted-foreground">Voice uses your browser&apos;s speech service, which usually needs internet. {engines.nativeBridge ? 'Download the Whistle model under On-device models for private, offline speech.' : 'Install the DayFlow app for on-device speech.'}</p>}
         {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </section>
 
