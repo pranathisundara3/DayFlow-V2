@@ -88,7 +88,7 @@ export class AuthService {
       const rawToken = randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + PASSWORD_RESET_EXPIRY_MS);
       await this.resetTokens.create({ userId: user._id, tokenHash: this.hash(rawToken), expiresAt });
-      const resetLink = `${this.config.get<string>('FRONTEND_URL', 'http://localhost:9002')}/reset-password?token=${rawToken}`;
+      const resetLink = `${this.config.get<string>('FRONTEND_URL', 'http://localhost:9002').split(',')[0].trim()}/reset-password?token=${rawToken}`;
       await this.mail.sendPasswordResetEmail(user.email, resetLink);
     }
     return { success: true };

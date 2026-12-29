@@ -1,0 +1,26 @@
+# Render Blueprint for the DayFlow API. Secrets marked `sync: false` are prompted for on first deploy.
+services:
+  - type: web
+    name: dayflow-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGODB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: PASSWORD_ENCRYPTION_KEY
+        sync: false   # set once and NEVER change it: stored credentials are encrypted with it
+      - key: CRON_SECRET
+        generateValue: true

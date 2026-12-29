@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Patch, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { limit } from '../../common/throttle';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthService } from './auth.service';
@@ -13,6 +15,7 @@ const REFRESH_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Throttle({ default: limit('REGISTER', 10, 60000) })
   @Post('register')
   async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { accessToken, refreshToken } = await this.auth.register(dto);
@@ -20,6 +23,7 @@ export class AuthController {
     return this.tokenBody(req, accessToken, refreshToken);
   }
 
+  @Throttle({ default: limit('LOGIN', 10, 60000) })
   @Post('login')
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { accessToken, refreshToken } = await this.auth.login(dto);
@@ -27,6 +31,7 @@ export class AuthController {
     return this.tokenBody(req, accessToken, refreshToken);
   }
 
+  @Throttle({ default: limit('GUEST', 20, 3600000) })
   @Post('guest')
   async guest(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { accessToken, refreshToken } = await this.auth.guest();
@@ -34,6 +39,7 @@ export class AuthController {
     return this.tokenBody(req, accessToken, refreshToken);
   }
 
+  @Throttle({ default: limit('REFRESH', 30, 60000) })
   @Post('refresh')
   async refresh(@Body() dto: RefreshTokenDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token = this.readRefreshToken(req, dto);
@@ -57,11 +63,13 @@ export class AuthController {
     return user;
   }
 
+  @Throttle({ default: limit('FORGOT', 5, 900000) })
   @Post('forgot-password')
   forgotPassword(@Body() dto: RequestPasswordResetDto) {
     return this.auth.requestPasswordReset(dto.email);
   }
 
+  @Throttle({ default: limit('RESET', 10, 60000) })
   @Post('reset-password')
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.auth.resetPassword(dto.token, dto.newPassword);

@@ -1,6 +1,7 @@
 import { Controller, Headers, HttpCode, Injectable, Module, Post, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Model } from 'mongoose';
 import webpush from 'web-push';
 import { Notification, NotificationSchema } from '../notifications/notifications.module';
@@ -106,6 +107,8 @@ class JobsService {
   }
 }
 
+// Cron endpoints are protected by CRON_SECRET and called by the scheduler, not by users.
+@SkipThrottle()
 @Controller('jobs')
 class JobsController {
   constructor(private readonly config: ConfigService, private readonly jobs: JobsService) {}
