@@ -14,6 +14,7 @@ import { SleepCard } from '@/components/today/SleepCard';
 import { WaterCard } from '@/components/today/WaterCard';
 import { MoodCard } from '@/components/today/MoodCard';
 import { MoneyCard } from '@/components/today/MoneyCard';
+import { ThemeTip } from '@/components/today/ThemeTip';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ export default function DashboardPage() {
     <AppLayout>
       <div className="mx-auto max-w-6xl space-y-5">
         <DayHeader date={date} name={name} refreshKey={refreshKey} />
+        <ThemeTip />
         <WeekStrip date={date} onChange={setDate} refreshKey={refreshKey} />
         <QuickAdd date={date} onAdded={bump} />
 
