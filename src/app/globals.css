@@ -179,6 +179,28 @@
   * {
     @apply border-border;
   }
+  /* Make the browser's calendar/clock icon easy to see and hit, in light and dark themes. */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"] {
+    color-scheme: light;
+  }
+  html.dark input[type="date"],
+  html.dark input[type="time"],
+  html.dark input[type="datetime-local"],
+  html.dark input[type="month"] {
+    color-scheme: dark;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  input[type="month"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.75;
+    padding: 4px;
+    margin-left: auto;
+  }
   body {
     @apply bg-background text-foreground;
     /* Never let one wide element widen the whole page (it pushed the bottom nav off-screen in the app). */
