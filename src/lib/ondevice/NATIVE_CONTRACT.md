@@ -12,8 +12,11 @@ All args are camelCase JSON. Base64 is standard (not URL-safe), no `data:` prefi
 Args: none.
 ```json
 { "stt": true, "ocr": false, "extract": true,
-  "models": [ { "id": "whistle", "kind": "stt", "sizeMb": 16.9, "installed": true } ] }
+  "models": [ { "id": "whistle", "kind": "stt", "sizeMb": 16.9, "installed": true },
+              { "id": "needle3", "kind": "extract", "sizeMb": 33.7, "installed": false },
+              { "id": "mirage", "kind": "ocr", "sizeMb": 20.6, "installed": false } ] }
 ```
+Model ids: `whistle` (stt), `needle3` (extract), `mirage` (ocr). `sizeMb` is MiB. On desktop `models` is `[]`.
 `stt`/`ocr`/`extract` = engine loaded and ready (model installed AND native lib works).
 `kind` is `"stt" | "ocr" | "extract"`. The result is cached by the web layer; it re-queries after a model download/delete.
 
@@ -33,7 +36,7 @@ Returns: `{ "text": string }` (empty string if nothing recognised).
 
 ## `ondevice_ocr`
 Args: `{ "imageBase64": string }` (JPEG, longest side <= 1600 px).
-Returns: `{ "text": string }` (lines joined with `\n`).
+Returns: `{ "text": string }` (lines joined with `\n`, top to bottom; empty when no text). The image is decoded to RGB natively (JPEG/PNG; alpha composited on white; >1600 px downscaled).
 
 ## `ondevice_extract`
 Args: `{ "text": string, "today": "YYYY-MM-DD", "schema": string[] }`
@@ -49,7 +52,7 @@ Returns `{ "actions": Action[] }` where Action is one of:
 - `amount` is a positive number in major units (not cents). `type` is `"income"|"expense"`.
 - `category` should be one of: Food, Travel, Shopping, Utilities, Health, Entertainment, Income, Groceries, Social, Clothing, Other (unknown values are re-mapped by rules).
 - `confidence` optional, 0..1.
-The web layer validates and drops malformed actions. Return `{ "actions": [] }` when nothing found; the web layer then runs its rules extractor.
+The web layer validates and drops malformed actions. The native side drops malformed calls, clamps lengths (title 200, description 300, note content 5000), normalises `date` to `YYYY-MM-DD` and `time` to `HH:mm` (a bad time is omitted, a bad agenda date drops the action), maps unknown categories to `Other`, caps at 10 actions and adds the engine's `confidence`. It returns `{ "actions": [] }` when nothing found; the web layer then runs its rules extractor.
 
 ## Licensing note
 Model licences (Whistle, Needle 3, Mirage) are partly unverified. Keep them behind these commands; replacing an engine must not require web changes.

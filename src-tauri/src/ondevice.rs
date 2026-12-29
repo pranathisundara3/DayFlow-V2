@@ -1,12 +1,12 @@
 //! On-device AI commands called by the web layer (see src/lib/ondevice/NATIVE_CONTRACT.md).
 //!
-//! Only speech-to-text (Whistle, through the Cactus engine) exists so far, and only in the Android
-//! build: Cactus publishes Windows binaries for the gnullvm toolchain, not MSVC, so desktop builds
-//! report every engine as unavailable and the web layer falls back to the browser / rules.
-//! OCR (Mirage) and extraction (Needle 3) are not wired yet and always report unavailable.
+//! Three models run through the Cactus engine, Android build only: Whistle (speech to text),
+//! Needle 3 (tool-calling extraction, see `extract.rs`) and Mirage (vision / OCR, see `ocr.rs`).
+//! Cactus publishes Windows binaries for the gnullvm toolchain, not MSVC, so desktop builds report
+//! every engine as unavailable and the web layer falls back to the browser / rules.
 //!
 //! The Cactus engine keeps ONE process-global model per kind behind a non-thread-safe runtime, so
-//! every call into it goes through `ENGINE_LOCK`.
+//! every call into it (of any kind, including `cactus_last_error` copies) goes through `ENGINE_LOCK`.
 
 // The engine helpers below are only called from the Android build (they are still unit tested everywhere).
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -14,12 +14,56 @@
 use serde::Serialize;
 use serde_json::Value;
 
-const WHISTLE_ID: &str = "whistle";
-const WHISTLE_FILE: &str = "whistle.cact";
-const WHISTLE_URL: &str = "https://huggingface.co/Cactus-Compute/whistle/resolve/main/whistle.cact?download=true";
-const WHISTLE_SIZE_MB: f64 = 16.9;
-/// A real `whistle.cact` is ~17 MB. Anything far smaller is a truncated or error download.
-const WHISTLE_MIN_BYTES: u64 = 10 * 1024 * 1024;
+/// A downloadable `.cact` archive. Sizes are in MiB (what the progress event reports).
+pub struct ModelSpec {
+    pub id: &'static str,
+    /// `"stt" | "ocr" | "extract"`
+    pub kind: &'static str,
+    pub file: &'static str,
+    pub url: &'static str,
+    pub size_mb: f64,
+    /// Anything smaller is a truncated or error download.
+    pub min_bytes: u64,
+}
+
+const MIB: u64 = 1024 * 1024;
+pub const WHISTLE_ID: &str = "whistle";
+pub const NEEDLE_ID: &str = "needle3";
+pub const MIRAGE_ID: &str = "mirage";
+
+/// Sizes checked against the Hugging Face tree API: whistle.cact ~16.9 MiB, needle3.cact 35 335 380 B
+/// (33.7 MiB), mirage.cact 21 611 043 B (20.6 MiB).
+pub const MODELS: [ModelSpec; 3] = [
+    ModelSpec {
+        id: WHISTLE_ID,
+        kind: "stt",
+        file: "whistle.cact",
+        url: "https://huggingface.co/Cactus-Compute/whistle/resolve/main/whistle.cact?download=true",
+        size_mb: 16.9,
+        min_bytes: 10 * MIB,
+    },
+    ModelSpec {
+        id: NEEDLE_ID,
+        kind: "extract",
+        file: "needle3.cact",
+        url: "https://huggingface.co/Cactus-Compute/needle3/resolve/main/needle3.cact?download=true",
+        size_mb: 33.7,
+        min_bytes: 25 * MIB,
+    },
+    ModelSpec {
+        id: MIRAGE_ID,
+        kind: "ocr",
+        file: "mirage.cact",
+        url: "https://huggingface.co/Cactus-Compute/mirage/resolve/main/mirage.cact?download=true",
+        size_mb: 20.6,
+        min_bytes: 15 * MIB,
+    },
+];
+
+pub fn find_model(id: &str) -> Option<&'static ModelSpec> {
+    MODELS.iter().find(|m| m.id == id)
+}
+
 const WHISTLE_LANGUAGES: [&str; 7] = ["en", "de", "fr", "es", "it", "nl", "pl"];
 const MAX_AUDIO_SECONDS: usize = 60;
 
@@ -38,6 +82,16 @@ pub struct Status {
     ocr: bool,
     extract: bool,
     models: Vec<ModelInfo>,
+}
+
+/// Builds the status document; an engine is ready only when its model is installed.
+pub fn build_status(installed: impl Fn(&ModelSpec) -> bool) -> Status {
+    let models: Vec<ModelInfo> = MODELS
+        .iter()
+        .map(|m| ModelInfo { id: m.id, kind: m.kind, size_mb: m.size_mb, installed: installed(m) })
+        .collect();
+    let ready = |kind: &str| models.iter().any(|m| m.kind == kind && m.installed);
+    Status { stt: ready("stt"), ocr: ready("ocr"), extract: ready("extract"), models }
 }
 
 #[derive(Serialize)]
@@ -121,6 +175,7 @@ pub fn transcript_from_json(raw: &[u8]) -> Result<String, String> {
 #[cfg(target_os = "android")]
 mod native {
     use super::*;
+    use crate::{extract, ocr};
     use base64::Engine as _;
     use std::ffi::{c_char, c_int, c_ulonglong, CStr, CString};
     use std::io::{Read, Write};
@@ -130,8 +185,16 @@ mod native {
 
     use cactus_sys::engine as engine;
 
-    /// Serialises every call into the process-global engine. `true` once Whistle is loaded.
-    static ENGINE_LOCK: Mutex<bool> = Mutex::new(false);
+    /// Which model kinds are loaded into the engine (weights cannot be unloaded).
+    #[derive(Default)]
+    struct Loaded {
+        speech: bool,
+        text: bool,
+        vision: bool,
+    }
+
+    /// Serialises EVERY call into the process-global engine, of every kind.
+    static ENGINE_LOCK: Mutex<Loaded> = Mutex::new(Loaded { speech: false, text: false, vision: false });
 
     fn models_dir(app: &AppHandle) -> Result<PathBuf, String> {
         let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("models");
@@ -139,19 +202,20 @@ mod native {
         Ok(dir)
     }
 
-    fn whistle_path(app: &AppHandle) -> Result<PathBuf, String> {
-        Ok(models_dir(app)?.join(WHISTLE_FILE))
+    fn model_path(app: &AppHandle, spec: &ModelSpec) -> Result<PathBuf, String> {
+        Ok(models_dir(app)?.join(spec.file))
     }
 
-    fn whistle_installed(app: &AppHandle) -> bool {
-        whistle_path(app)
+    fn installed(app: &AppHandle, spec: &ModelSpec) -> bool {
+        model_path(app, spec)
             .ok()
             .and_then(|p| std::fs::metadata(p).ok())
-            .map(|m| m.len() >= WHISTLE_MIN_BYTES)
+            .map(|m| m.len() >= spec.min_bytes)
             .unwrap_or(false)
     }
 
-    /// Must be called with `ENGINE_LOCK` held. The pointer is only valid until the next engine call.
+    /// Must be called with `ENGINE_LOCK` held. The pointer is only valid until the next engine call,
+    /// so the text is copied here.
     fn last_error() -> String {
         unsafe {
             let p = engine::cactus_last_error();
@@ -163,35 +227,64 @@ mod native {
         }
     }
 
-    pub fn status(app: &AppHandle) -> Status {
-        let installed = whistle_installed(app);
-        Status {
-            stt: installed,
-            ocr: false,
-            extract: false,
-            models: vec![ModelInfo { id: WHISTLE_ID, kind: "stt", size_mb: WHISTLE_SIZE_MB, installed }],
+    /// Loads `spec` into the engine unless that kind is already loaded. Call with the lock held.
+    fn ensure_loaded(app: &AppHandle, spec: &ModelSpec, flag: &mut bool, bit: u32, what: &str) -> Result<(), String> {
+        if *flag {
+            return Ok(());
         }
+        if !installed(app, spec) {
+            return Err(format!("the {what} model is not installed"));
+        }
+        let weights = std::fs::read(model_path(app, spec)?).map_err(|e| e.to_string())?;
+        let rc = unsafe { engine::cactus_load(weights.as_ptr(), weights.len() as c_ulonglong) };
+        if rc != 0 {
+            return Err(format!("could not load the {what} model: {}", last_error()));
+        }
+        // The weights are copied into the engine; confirm the right kind really is loaded.
+        if unsafe { (engine::cactus_models() as u32) & bit } == 0 {
+            return Err(format!("the loaded file is not a {what} model"));
+        }
+        *flag = true;
+        Ok(())
+    }
+
+    pub fn status(app: &AppHandle) -> Status {
+        build_status(|m| installed(app, m))
     }
 
     pub fn download(app: &AppHandle, id: &str) -> Result<bool, String> {
-        if id != WHISTLE_ID {
-            return Err(format!("unknown model: {id}"));
-        }
-        let target = whistle_path(app)?;
+        let spec = find_model(id).ok_or_else(|| format!("unknown model: {id}"))?;
+        let target = model_path(app, spec)?;
         let partial = target.with_extension("cact.part");
-        let response = ureq::get(WHISTLE_URL).call().map_err(|e| format!("download failed: {e}"))?;
+        let result = fetch(app, spec, &partial);
+        match result {
+            Ok(received) => {
+                std::fs::rename(&partial, &target).map_err(|e| e.to_string())?;
+                let mb = received as f64 / MIB as f64;
+                let _ = app.emit("ondevice://download", DownloadProgress { id: id.to_string(), received_mb: mb, total_mb: mb });
+                Ok(true)
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&partial);
+                Err(e)
+            }
+        }
+    }
+
+    fn fetch(app: &AppHandle, spec: &ModelSpec, partial: &std::path::Path) -> Result<u64, String> {
+        let response = ureq::get(spec.url).call().map_err(|e| format!("download failed: {e}"))?;
         let total = response
             .headers()
             .get("content-length")
             .and_then(|v| v.to_str().ok())
             .and_then(|s| s.parse::<u64>().ok())
-            .unwrap_or((WHISTLE_SIZE_MB * 1024.0 * 1024.0) as u64);
+            .unwrap_or((spec.size_mb * MIB as f64) as u64);
         let mut reader = response.into_body().into_reader();
-        let mut file = std::fs::File::create(&partial).map_err(|e| e.to_string())?;
+        let mut file = std::fs::File::create(partial).map_err(|e| e.to_string())?;
         let mut buf = [0u8; 64 * 1024];
         let mut received: u64 = 0;
         let mut last_emit = 0u64;
-        let to_mb = |b: u64| b as f64 / (1024.0 * 1024.0);
+        let to_mb = |b: u64| b as f64 / MIB as f64;
         loop {
             let n = reader.read(&mut buf).map_err(|e| format!("download interrupted: {e}"))?;
             if n == 0 {
@@ -203,29 +296,20 @@ mod native {
                 last_emit = received;
                 let _ = app.emit(
                     "ondevice://download",
-                    DownloadProgress { id: id.to_string(), received_mb: to_mb(received), total_mb: to_mb(total) },
+                    DownloadProgress { id: spec.id.to_string(), received_mb: to_mb(received), total_mb: to_mb(total) },
                 );
             }
         }
         file.flush().map_err(|e| e.to_string())?;
-        drop(file);
-        if received < WHISTLE_MIN_BYTES {
-            let _ = std::fs::remove_file(&partial);
+        if received < spec.min_bytes {
             return Err(format!("download is too small ({received} bytes); the file is incomplete"));
         }
-        std::fs::rename(&partial, &target).map_err(|e| e.to_string())?;
-        let _ = app.emit(
-            "ondevice://download",
-            DownloadProgress { id: id.to_string(), received_mb: to_mb(received), total_mb: to_mb(received) },
-        );
-        Ok(true)
+        Ok(received)
     }
 
     pub fn delete(app: &AppHandle, id: &str) -> Result<bool, String> {
-        if id != WHISTLE_ID {
-            return Err(format!("unknown model: {id}"));
-        }
-        let path = whistle_path(app)?;
+        let spec = find_model(id).ok_or_else(|| format!("unknown model: {id}"))?;
+        let path = model_path(app, spec)?;
         if path.exists() {
             std::fs::remove_file(path).map_err(|e| e.to_string())?;
         }
@@ -241,26 +325,13 @@ mod native {
         let lang = engine_language(language).map(|l| CString::new(l).expect("static language code"));
         let lang_ptr = lang.as_ref().map_or(std::ptr::null(), |l| l.as_ptr());
 
-        let mut loaded = ENGINE_LOCK.lock().map_err(|_| "speech engine lock was poisoned".to_string())?;
-        if !*loaded {
-            if !whistle_installed(app) {
-                return Err("the Whistle speech model is not installed".into());
-            }
-            let weights = std::fs::read(whistle_path(app)?).map_err(|e| e.to_string())?;
-            let rc = unsafe { engine::cactus_load(weights.as_ptr(), weights.len() as c_ulonglong) };
-            if rc != 0 {
-                return Err(format!("could not load the speech model: {}", last_error()));
-            }
-            // The weights are copied into the engine; confirm the speech model really is loaded.
-            let speech = unsafe { (engine::cactus_models() as u32) & (engine::CACTUS_SPEECH as u32) } != 0;
-            if !speech {
-                return Err("the loaded model is not a speech model".into());
-            }
-            *loaded = true;
-        }
+        let mut state = ENGINE_LOCK.lock().map_err(|_| "engine lock was poisoned".to_string())?;
+        let spec = find_model(WHISTLE_ID).expect("whistle is registered");
+        ensure_loaded(app, spec, &mut state.speech, engine::CACTUS_SPEECH as u32, "speech")?;
 
         let mut out = vec![0u8; 64 * 1024];
         loop {
+            // cactus_transcribe(pcm, samples, language, keywords, word_timestamps, out, out_capacity)
             let rc = unsafe {
                 engine::cactus_transcribe(
                     pcm.as_ptr(),
@@ -282,6 +353,88 @@ mod native {
                 continue;
             }
             return Err(format!("transcription failed: {message}"));
+        }
+    }
+
+    pub fn extract(app: &AppHandle, text: &str, today: &str, schema: &[String]) -> Result<Value, String> {
+        let facts = extract::date_fact(today).ok_or("today must be a valid YYYY-MM-DD date")?;
+        let tools = match extract::build_tools_json(schema) {
+            Some(t) => t,
+            None => return Ok(serde_json::json!({ "actions": [] })),
+        };
+        let query: String = text.trim().chars().take(extract::MAX_INPUT_CHARS).filter(|c| *c != '\0').collect();
+        if query.is_empty() {
+            return Ok(serde_json::json!({ "actions": [] }));
+        }
+        let system = CString::new(facts).map_err(|e| e.to_string())?;
+        let tools = CString::new(tools).map_err(|e| e.to_string())?;
+        let input = CString::new(query).map_err(|e| e.to_string())?;
+
+        let mut state = ENGINE_LOCK.lock().map_err(|_| "engine lock was poisoned".to_string())?;
+        let spec = find_model(NEEDLE_ID).expect("needle3 is registered");
+        ensure_loaded(app, spec, &mut state.text, engine::CACTUS_TEXT as u32, "extraction")?;
+
+        // cactus_init(system_prompt, tools_json, tool_index_path) -> tokens (>0) | <0. The tools and the
+        // date fact change per call, so the prefix is rebuilt each time.
+        let tokens = unsafe { engine::cactus_init(system.as_ptr(), tools.as_ptr(), std::ptr::null()) };
+        if tokens <= 0 {
+            return Err(format!("could not prepare the extraction model: {}", last_error()));
+        }
+        unsafe { engine::cactus_reset() };
+
+        let mut out = vec![0u8; 64 * 1024];
+        loop {
+            // cactus_complete(input, pcm, samples, max_new_tokens, out, out_capacity) -> tokens | <0
+            let rc = unsafe {
+                engine::cactus_complete(input.as_ptr(), std::ptr::null(), 0, 512, out.as_mut_ptr() as *mut c_char, out.len() as c_int)
+            };
+            if rc < 0 {
+                return Err(format!("extraction failed: {}", last_error()));
+            }
+            // The engine silently truncates a too-small buffer; that shows up as full-length unparsable JSON.
+            let len = out.iter().position(|b| *b == 0).unwrap_or(out.len());
+            let actions = extract::parse_actions(&out, schema, today);
+            if actions.is_err() && len + 1 >= out.len() && out.len() < 1024 * 1024 {
+                out.resize(out.len() * 4, 0);
+                unsafe { engine::cactus_reset() };
+                continue;
+            }
+            return actions.map(|a| serde_json::json!({ "actions": a }));
+        }
+    }
+
+    pub fn ocr(app: &AppHandle, image_base64: &str) -> Result<Transcript, String> {
+        let img = ocr::decode_image_base64(image_base64)?;
+        let options = CString::new(ocr::describe_options()).expect("static options");
+
+        let mut state = ENGINE_LOCK.lock().map_err(|_| "engine lock was poisoned".to_string())?;
+        let spec = find_model(MIRAGE_ID).expect("mirage is registered");
+        ensure_loaded(app, spec, &mut state.vision, engine::CACTUS_VISION as u32, "vision")?;
+
+        let mut out = vec![0u8; 256 * 1024];
+        loop {
+            // cactus_describe(rgb, width, height, options, language, keywords, out, out_capacity) -> tokens | <0
+            let rc = unsafe {
+                engine::cactus_describe(
+                    img.rgb.as_ptr(),
+                    img.width as c_int,
+                    img.height as c_int,
+                    options.as_ptr(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    out.as_mut_ptr() as *mut c_char,
+                    out.len() as c_int,
+                )
+            };
+            if rc >= 0 {
+                return Ok(Transcript { text: ocr::text_from_describe(&out)? });
+            }
+            let message = last_error();
+            if message.contains("output buffer is too small") && out.len() < 8 * 1024 * 1024 {
+                out.resize(out.len() * 4, 0);
+                continue;
+            }
+            return Err(format!("could not read the image: {message}"));
         }
     }
 }
@@ -306,6 +459,12 @@ mod native {
         Err(UNSUPPORTED.into())
     }
     pub fn transcribe(_app: &AppHandle, _wav_base64: &str, _language: &str) -> Result<Transcript, String> {
+        Err(UNSUPPORTED.into())
+    }
+    pub fn extract(_app: &AppHandle, _text: &str, _today: &str, _schema: &[String]) -> Result<Value, String> {
+        Err(UNSUPPORTED.into())
+    }
+    pub fn ocr(_app: &AppHandle, _image_base64: &str) -> Result<Transcript, String> {
         Err(UNSUPPORTED.into())
     }
 }
@@ -338,13 +497,17 @@ pub async fn ondevice_stt_transcribe(app: tauri::AppHandle, wav_base64: String, 
 }
 
 #[tauri::command]
-pub fn ondevice_ocr(_image_base64: String) -> Result<Transcript, String> {
-    Err("on-device OCR (Mirage) is not wired yet".into())
+pub async fn ondevice_ocr(app: tauri::AppHandle, image_base64: String) -> Result<Transcript, String> {
+    tauri::async_runtime::spawn_blocking(move || native::ocr(&app, &image_base64))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn ondevice_extract(_text: String, _today: String, _schema: Vec<String>) -> Result<Value, String> {
-    Err("on-device extraction (Needle 3) is not wired yet".into())
+pub async fn ondevice_extract(app: tauri::AppHandle, text: String, today: String, schema: Vec<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || native::extract(&app, &text, &today, &schema))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
@@ -410,5 +573,32 @@ mod tests {
         assert_eq!(transcript_from_json(raw).unwrap(), "hello world");
         assert_eq!(transcript_from_json(b"{\"language\":\"en\"}").unwrap(), "");
         assert!(transcript_from_json(b"nope").is_err());
+    }
+
+    #[test]
+    fn registry_is_consistent() {
+        assert_eq!(MODELS.len(), 3);
+        for m in &MODELS {
+            assert!(m.url.starts_with("https://huggingface.co/Cactus-Compute/") && m.url.contains(m.file));
+            assert!(m.file.ends_with(".cact"));
+            assert!((m.min_bytes as f64) < m.size_mb * MIB as f64);
+            assert_eq!(find_model(m.id).unwrap().file, m.file);
+        }
+        assert!(find_model("nope").is_none());
+        assert_eq!(find_model(WHISTLE_ID).unwrap().kind, "stt");
+        assert_eq!(find_model(NEEDLE_ID).unwrap().kind, "extract");
+        assert_eq!(find_model(MIRAGE_ID).unwrap().kind, "ocr");
+    }
+
+    #[test]
+    fn status_flags_follow_installed_models() {
+        let none = build_status(|_| false);
+        assert!(!none.stt && !none.ocr && !none.extract && none.models.len() == 3);
+        let only_needle = build_status(|m| m.id == NEEDLE_ID);
+        assert!(!only_needle.stt && !only_needle.ocr && only_needle.extract);
+        let all = build_status(|_| true);
+        assert!(all.stt && all.ocr && all.extract);
+        let json = serde_json::to_value(&only_needle).unwrap();
+        assert_eq!(json["models"][1], serde_json::json!({ "id": "needle3", "kind": "extract", "sizeMb": 33.7, "installed": true }));
     }
 }

@@ -52,12 +52,18 @@ runs `npm run build:native`, so the frontend must build.
 - Microphone in the WebView: no Kotlin change needed. wry's `RustWebChromeClient.onPermissionRequest` already grants
   `RESOURCE_AUDIO_CAPTURE` and requests the runtime `RECORD_AUDIO` permission when the page calls `getUserMedia`.
 
-## On-device AI (Whistle speech-to-text)
+## On-device AI (Whistle speech, Needle 3 extraction, Mirage OCR)
 - Android only. Cactus's Windows archives are llvm-mingw (gnullvm) builds that do not link with MSVC, so `cactus-sys`
   is an Android-only dependency; on Windows every `ondevice_*` command reports unavailable and the web layer falls back.
 - Whistle languages: en, de, fr, es, it, nl, pl (others -> auto-detect). Audio must be 16 kHz mono 16-bit WAV, max 60 s.
-- OCR (Mirage) and extraction (Needle 3) are not wired yet.
-- `cargo test` (in `src-tauri`) runs the WAV / language / JSON unit tests on the desktop target.
+- Models (downloaded from Hugging Face into `<app data>/models`): `whistle` 16.9 MB (`whistle.cact`), `needle3` 33.7 MB
+  (`needle3.cact`, extraction), `mirage` 20.6 MB (`mirage.cact`, OCR). All sizes MiB. One global engine lock serialises every call.
+- Extraction: `cactus_init(date fact, flat tool declarations)` then `cactus_complete(text)`; `function_calls` are mapped to
+  `agenda/expense/note/water` actions (`src-tauri/src/extract.rs`). OCR: image decoded to RGB, `cactus_describe` with
+  `{"sections":["text"]}`, lines sorted top to bottom (`src-tauri/src/ocr.rs`).
+- **Not yet run on a device.** Only the pure helpers are unit tested and `cargo check --target aarch64-linux-android` passes.
+  Mirage resizes to a 512 px canvas, so OCR of small print may be poor; Needle's exact output for these tools is unverified.
+- `cargo test` (in `src-tauri`) runs the WAV / language / JSON / tool-call / image unit tests on the desktop target.
 
 ## Backend / API
 The app reads `NEXT_PUBLIC_BACKEND_URL` (see `src/lib/api-client.ts`), default `http://localhost:3001/api`.

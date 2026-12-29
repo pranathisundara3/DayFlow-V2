@@ -1,3 +1,5 @@
+mod extract;
+mod ocr;
 mod ondevice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
