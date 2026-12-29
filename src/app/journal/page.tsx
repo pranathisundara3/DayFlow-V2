@@ -215,6 +215,7 @@ export default function JournalPage() {
                       )}
                     >
                       {timeOf(e) || `Entry ${dayEntries.length - i}`}
+                      {(e.title || e.text.split('\n')[0]) && <span className="ml-1 inline-block max-w-[7rem] truncate align-bottom opacity-80">· {e.title || e.text.split('\n')[0]}</span>}
                     </button>
                   ))}
                   <Button

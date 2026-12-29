@@ -386,7 +386,7 @@ export default function HealthPage() {
               </>
             ) : (
               <>
-                <div>
+                <div className="min-w-0">
                   <h3 className="mb-2 text-sm font-medium">Sleep (hours)</h3>
                   <ChartContainer config={sleepConfig} className="h-48 w-full">
                     <BarChart data={chartData} margin={{ left: -20, right: 4, top: 4 }}>
@@ -399,7 +399,7 @@ export default function HealthPage() {
                     </BarChart>
                   </ChartContainer>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="mb-2 text-sm font-medium">Steps</h3>
                   <ChartContainer config={stepsConfig} className="h-48 w-full">
                     <BarChart data={chartData} margin={{ left: -10, right: 4, top: 4 }}>

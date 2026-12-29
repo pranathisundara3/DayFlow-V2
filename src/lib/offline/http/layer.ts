@@ -52,6 +52,33 @@ export function isNetworkError(e: unknown): boolean {
 
 const isDoc = (v: unknown): v is Doc => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/**
+ * Fields the server fills in from its schema defaults. A queued create has to carry them too, otherwise pages
+ * that read them (goal.milestones, topic.revisionLog, status filters...) crash or hide the new item until sync.
+ */
+function simDefaults(pathname: string): Doc {
+  switch (pathname) {
+    case '/goals':
+      return { description: '', category: 'personal', status: 'active', milestones: [] };
+    case '/study/subjects':
+      return { plannedHours: 0, weeklyTargetHours: 0 };
+    case '/study/topics':
+      return { completed: false, mastery: 'not_started', revisionStage: 0, nextRevision: null, lastRevised: null, revisionLog: [], notes: '' };
+    case '/study/exams':
+      return { type: 'exam', subjectId: null };
+    case '/study':
+      return { subjectId: null, topicId: null, pausedMinutes: 0, notes: '' };
+    case '/journal':
+      return { gratitude: [] };
+    case '/tasks':
+      return { completed: false };
+    case '/notifications':
+      return { read: false };
+    default:
+      return {};
+  }
+}
+
 export class HttpOfflineLayer {
   readonly status: StatusStore;
   private uid: string | null = null;
@@ -361,7 +388,7 @@ export class HttpOfflineLayer {
       const b = isDoc(body) ? body : {};
       const tmp = `tmp_${this.uuid()}`;
       const iso = new Date(createdAt).toISOString();
-      const simDoc: Doc = { ...b, _id: tmp, userId: this.uid, createdAt: iso, updatedAt: iso };
+      const simDoc: Doc = { ...simDefaults(splitPath(path).pathname), ...b, _id: tmp, userId: this.uid, createdAt: iso, updatedAt: iso };
       entry = { id: this.uuid(), seq: ++this.seq, method, path, body, createdAt, tempIds: [tmp], sim };
       (entry as any).simDoc = simDoc;
       simResult = simDoc;

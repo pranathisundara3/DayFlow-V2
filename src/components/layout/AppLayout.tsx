@@ -50,7 +50,7 @@ import { format, parseISO, isSameDay, isFuture } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Notification } from '@/types';
 import { useAuth, type AppUser } from '@/hooks/use-auth';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { apiFetch } from '@/lib/api-client';
 import { applyColorTheme } from '@/lib/themes';
 import { FlowerField } from '@/components/layout/FlowerField';
@@ -104,11 +104,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors',
+                'flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
-              <item.icon className="h-5 w-5 shrink-0" />
+              <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{item.label}</span>
             </Link>
           </li>
@@ -126,7 +126,9 @@ function SideNav() {
         <p className="font-headline text-2xl font-bold leading-none">{new Date().getFullYear()}</p>
         <p className="text-xs text-muted-foreground">My planner</p>
       </div>
-      <NavLinks />
+      <nav aria-label="Main">
+        <NavLinks />
+      </nav>
     </aside>
   );
 }
@@ -141,28 +143,37 @@ function BottomNav() {
   const moreActive = !MOBILE_PRIMARY.includes(pathname);
   const itemClass = (active: boolean) =>
     cn(
-      'flex flex-1 flex-col items-center justify-center gap-1 text-xs transition-colors',
+      'flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
       active ? 'text-primary font-medium' : 'text-muted-foreground hover:text-primary'
     );
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur-sm md:hidden">
+    <nav
+      aria-label="Main"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-sm md:hidden"
+    >
       <div className="flex h-16 items-center">
         {primary.map((item) => (
-          <Link href={item.href} key={item.href} className={itemClass(pathname === item.href)}>
-            <item.icon className="h-5 w-5" />
+          <Link
+            href={item.href}
+            key={item.href}
+            aria-current={pathname === item.href ? 'page' : undefined}
+            className={itemClass(pathname === item.href)}
+          >
+            <item.icon className="h-5 w-5" aria-hidden="true" />
             <span>{item.label}</span>
           </Link>
         ))}
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <button type="button" className={itemClass(moreActive)} aria-label="More pages">
-              <Menu className="h-5 w-5" />
+            <button type="button" className={itemClass(moreActive)} aria-label="More pages" aria-haspopup="dialog">
+              <Menu className="h-5 w-5" aria-hidden="true" />
               <span>More</span>
             </button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 overflow-y-auto">
+          <SheetContent side="left" className="w-72 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
             <SheetHeader>
               <SheetTitle className="font-headline text-primary">DayFlow</SheetTitle>
+              <SheetDescription className="sr-only">All DayFlow pages</SheetDescription>
             </SheetHeader>
             <div className="mt-4">
               <NavLinks onNavigate={() => setOpen(false)} />
@@ -187,6 +198,7 @@ function ThemeToggle() {
     setTheme(newTheme);
     localStorage.setItem('theme', newTheme);
     document.documentElement.classList.toggle('dark', newTheme === 'dark');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', newTheme === 'dark' ? '#030f0f' : '#f9fafb'));
   };
 
   return (
@@ -210,9 +222,9 @@ function UserNav({ user, username, photoURL, onLogout }: { user: AppUser, userna
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+        <Button variant="ghost" className="relative h-11 w-11 rounded-full p-0 md:h-8 md:w-8" aria-label="Account menu">
           <Avatar className="h-8 w-8">
-            <AvatarImage src={photoURL || undefined} alt="User Avatar" />
+            <AvatarImage src={photoURL || undefined} alt="" />
             <AvatarFallback>{username ? username.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
           </Avatar>
         </Button>
@@ -220,7 +232,7 @@ function UserNav({ user, username, photoURL, onLogout }: { user: AppUser, userna
       <DropdownMenuContent className="w-64" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-2">
-            <p className="text-sm font-medium leading-none">{username || user.email}</p>
+            <p className="truncate text-sm font-medium leading-snug" title={username || user.email || undefined}>{username || user.email}</p>
             <p className="text-xs leading-none text-muted-foreground">
               {user.isAnonymous ? "Guest account (data is temporary)" : "Welcome back!"}
             </p>
@@ -306,11 +318,11 @@ function NotificationBell() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-8 w-8">
+        <Button variant="ghost" size="icon" className="relative h-11 w-11 md:h-8 md:w-8">
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
             <span className="absolute top-0 right-0 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+              <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
             </span>
           )}
@@ -323,13 +335,13 @@ function NotificationBell() {
                 {unreadCount > 0 ? (
                     <>
                         {todaysUnreadNotifications.slice(0, 5).map(n => (
-                            <div key={n.id} className="text-sm p-2 rounded-md hover:bg-accent cursor-pointer" onClick={() => {
+                            <button type="button" key={n.id} className="block w-full rounded-md p-2 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => {
                                 setIsOpen(false);
                                 router.push('/notifications');
                             }}>
-                                <p className="font-semibold">{n.title}</p>
-                                <p className="text-muted-foreground truncate">{n.message}</p>
-                            </div>
+                                <span className="block font-semibold">{n.title}</span>
+                                <span className="block truncate text-muted-foreground">{n.message}</span>
+                            </button>
                         ))}
                     </>
                 ) : (
@@ -388,7 +400,7 @@ function HeaderCalendar() {
   return (
     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" className="h-11 w-11 md:h-8 md:w-8">
           <CalendarDays className="h-4 w-4" />
           <span className="sr-only">Open calendar</span>
         </Button>
@@ -483,15 +495,22 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <ThemeController />
       <FlowerField />
       <NativeBoot />
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-4 border-b bg-background/95 px-4 sm:px-6 backdrop-blur-sm">
-        <h1 className="font-headline text-lg font-bold text-primary">DayFlow</h1>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b bg-background/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:gap-4 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
+        {/* A paragraph, not an h1: every page supplies its own single h1. */}
+        <p className="font-headline text-lg font-bold text-primary">DayFlow</p>
         <div className="flex-1" />
         <SyncBadge />
         <NotificationBell />
         <HeaderCalendar />
         <UserNav user={user} username={username} photoURL={photoURL} onLogout={handleLogout} />
       </header>
-      <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6 md:pl-[16.5rem]">
+      <main id="main-content" tabIndex={-1} className="flex-1 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] focus:outline-none md:p-6 md:pb-6 md:pl-[16.5rem]">
         {children}
       </main>
       <SideNav />

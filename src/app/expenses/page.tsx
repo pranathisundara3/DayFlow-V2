@@ -22,6 +22,7 @@ const TRANSACTION_CATEGORIES = ["Food", "Travel", "Shopping", "Utilities", "Heal
 const categoryDetails: Record<string, { icon: React.ElementType, color: string }> = {
     'Travel': { icon: Plane, color: 'bg-yellow-100 text-yellow-800' }, 'Clothing': { icon: Shirt, color: 'bg-pink-100 text-pink-800' }, 'Food': { icon: UtensilsCrossed, color: 'bg-rose-100 text-rose-800' }, 'Shopping': { icon: ShoppingBag, color: 'bg-blue-100 text-blue-800' }, 'Utilities': { icon: Bolt, color: 'bg-orange-100 text-orange-800' }, 'Health': { icon: HeartPulse, color: 'bg-red-100 text-red-800' }, 'Entertainment': { icon: Ticket, color: 'bg-purple-100 text-purple-800' }, 'Income': { icon: TrendingUp, color: 'bg-green-100 text-green-800' }, 'Groceries': { icon: Salad, color: 'bg-lime-100 text-lime-800' }, 'Social': { icon: Users, color: 'bg-cyan-100 text-cyan-800' }, 'Other': { icon: MoreHorizontal, color: 'bg-gray-100 text-gray-800' }, 'Transport': { icon: Plane, color: 'bg-yellow-100 text-yellow-800' },
 };
+const MAX_AMOUNT = 1_000_000_000; // keeps cents well inside safe-integer range
 const formatCurrency = (amountInCents: number, symbol = '') => `${symbol}${(amountInCents / 100).toFixed(2)}`;
 
 // Shape of documents returned by the backend (`backend/src/modules/expenses/expenses.module.ts`).
@@ -100,12 +101,16 @@ export default function ExpensesPage() {
   const handleSetBudget = async () => {
     if (!user) return;
     const budgetValue = parseFloat(budgetInput);
-    if (isNaN(budgetValue) || budgetValue < 0) return;
+    if (isNaN(budgetValue) || budgetValue < 0 || budgetValue > MAX_AMOUNT) {
+        toast({ variant: 'destructive', title: 'Invalid budget', description: `Enter a budget between 0 and ${MAX_AMOUNT.toLocaleString('en-US')}.` });
+        return;
+    }
     const budgetInCents = Math.round(budgetValue * 100);
     const previous = monthlyBudget;
     setMonthlyBudget(budgetInCents);
     try {
         await apiFetch<ApiBudget>('/expenses/budget', { method: 'PATCH', body: JSON.stringify({ amountCents: budgetInCents }) });
+        toast({ title: 'Budget updated' });
     } catch (err) {
         setMonthlyBudget(previous);
         setBudgetInput((previous / 100).toFixed(2));
@@ -141,6 +146,7 @@ export default function ExpensesPage() {
   if (isLoading) {
     return (
       <AppLayout>
+        <h1 className="sr-only">Expenses</h1>
         <div className="flex justify-center items-center h-full">
           <Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-2">Loading financial data...</p>
         </div>
@@ -150,6 +156,7 @@ export default function ExpensesPage() {
 
   return (
     <AppLayout>
+      <h1 className="sr-only">Expenses</h1>
       <div className="space-y-4 pb-24">
         <div className="grid grid-cols-2 gap-4">
             <StatCard symbol={symbol} title="Total Income" amount={totalIncome} icon={TrendingUp} variant="income" />
@@ -213,7 +220,7 @@ function StatCard({ title, amount, icon: Icon, variant, symbol = '' }: { title: 
     return (
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 pb-2 sm:p-4"><CardTitle className="text-sm font-medium">{title}</CardTitle>{Icon && <Icon className="h-4 w-4 text-muted-foreground" />}</CardHeader>
-            <CardContent className="pt-0 px-3 sm:px-4"><div className={`text-2xl font-bold ${amountColor}`}>{formatCurrency(Math.abs(amount), symbol)}</div></CardContent>
+            <CardContent className="pt-0 px-3 sm:px-4"><div className={`break-all text-xl font-bold sm:text-2xl ${amountColor}`}>{amount < 0 ? '-' : ''}{formatCurrency(Math.abs(amount), symbol)}</div></CardContent>
         </Card>
     )
 }
@@ -226,23 +233,28 @@ function TransactionDialog({ children, onSave }: { children: React.ReactNode, on
     const [category, setCategory] = useState('Food');
     const [type, setType] = useState<'income' | 'expense'>('expense');
 
+    const [error, setError] = useState('');
+
     const handleSave = () => {
-        if (!description.trim() || !amount.trim()) return;
-        const amountInCents = Math.round(parseFloat(amount) * 100);
-        if (isNaN(amountInCents)) return;
-        onSave({ date, description, category, type, amountCents: Math.abs(amountInCents) });
-        setDescription(''); setAmount(''); setDate(format(new Date(), 'yyyy-MM-dd')); setCategory('Food'); setType('expense'); setIsOpen(false);
+        if (!description.trim()) return setError('Enter a description.');
+        const value = Number(amount);
+        if (!amount.trim() || !Number.isFinite(value) || value <= 0) return setError('Enter an amount greater than 0.');
+        if (value > MAX_AMOUNT) return setError(`Amount cannot be more than ${MAX_AMOUNT.toLocaleString('en-US')}.`);
+        if (!date) return setError('Choose a date.');
+        const amountInCents = Math.round(value * 100);
+        onSave({ date, description: description.trim().slice(0, 300), category, type, amountCents: amountInCents });
+        setError(''); setDescription(''); setAmount(''); setDate(format(new Date(), 'yyyy-MM-dd')); setCategory('Food'); setType('expense'); setIsOpen(false);
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={(o) => { setIsOpen(o); if (!o) setError(''); }}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="p-4">
                 <DialogHeader><DialogTitle>Add New Transaction</DialogTitle><DialogDescription>Enter transaction details. Click save when done.</DialogDescription></DialogHeader>
                 <div className="space-y-3 py-4">
                     <div className="space-y-2"><Label htmlFor="date">Date</Label><Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
-                     <div className="space-y-2"><Label htmlFor="description">Description</Label><Input id="description" value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g., Morning Coffee" /></div>
-                     <div className="space-y-2"><Label htmlFor="amount">Amount</Label><Input id="amount" type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g., 150.00" /></div>
+                     <div className="space-y-2"><Label htmlFor="description">Description</Label><Input id="description" maxLength={300} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g., Morning Coffee" /></div>
+                     <div className="space-y-2"><Label htmlFor="amount">Amount</Label><Input id="amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g., 150.00" /></div>
                      <div className="space-y-2">
                         <Label htmlFor="category">Category</Label>
                         <Select value={category} onValueChange={setCategory}>
@@ -252,12 +264,13 @@ function TransactionDialog({ children, onSave }: { children: React.ReactNode, on
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="type">Type</Label>
-                         <Select value={type} onValueChange={(value) => setType(value as 'income' | 'expense')}>
+                         <Select value={type} onValueChange={(value) => { setType(value as 'income' | 'expense'); if (value === 'income' && category === 'Food') setCategory('Income'); else if (value === 'expense' && category === 'Income') setCategory('Food'); }}>
                             <SelectTrigger><SelectValue placeholder="Select a type" /></SelectTrigger>
                             <SelectContent><SelectItem value="expense">Expense</SelectItem><SelectItem value="income">Income</SelectItem></SelectContent>
                         </Select>
                     </div>
                 </div>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <DialogFooter><Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button><Button onClick={handleSave}>Save Transaction</Button></DialogFooter>
             </DialogContent>
         </Dialog>

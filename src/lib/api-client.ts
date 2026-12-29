@@ -28,6 +28,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired on `window` when a request proves the signed-in session is no longer valid. */
+export const SESSION_EXPIRED_EVENT = 'dayflow:session-expired';
+
 let accessToken: string | null = null;
 
 export function getAccessToken(): string | null {
@@ -88,8 +91,17 @@ export function refreshSession(): Promise<string | null> {
   return refreshInFlight;
 }
 
+// True when the last refresh failed because the server could not be reached (offline, DNS, 5xx), as opposed to the
+// server rejecting the session. Lets the app keep a signed-in user working offline instead of bouncing them to login.
+let refreshUnreachable = false;
+
+export function refreshWasUnreachable(): boolean {
+  return refreshUnreachable;
+}
+
 async function doRefreshSession(): Promise<string | null> {
   const sent = getStoredRefresh();
+  refreshUnreachable = false;
   try {
     const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
@@ -99,6 +111,7 @@ async function doRefreshSession(): Promise<string | null> {
     });
     if (!res.ok) {
       setAccessToken(null);
+      refreshUnreachable = res.status >= 500;
       // Only a real rejection ends the native session (not a 5xx), and only if no newer token replaced ours.
       if (res.status === 401 && sent && getStoredRefresh() === sent) setStoredRefresh(null);
       return null;
@@ -109,6 +122,7 @@ async function doRefreshSession(): Promise<string | null> {
     return data.accessToken;
   } catch {
     setAccessToken(null);
+    refreshUnreachable = true;
     return null;
   }
 }
@@ -149,6 +163,11 @@ export async function rawApiFetch<T>(path: string, init: RequestInit = {}, retry
   if (res.status === 401 && retry) {
     const refreshed = await refreshSession();
     if (refreshed) return rawApiFetch<T>(path, init, false);
+    // The server really rejected the session (revoked, expired, signed out elsewhere): tell the app so it can send the
+    // user back to sign in instead of leaving every card failing silently. Unreachable server != expired session.
+    if (!refreshUnreachable && !path.startsWith('/auth/') && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
   }
 
   if (!res.ok) await parseError(res);

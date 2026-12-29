@@ -51,8 +51,10 @@ const activeListeners = new Set<() => void>();
 /** Opens (or reuses) the offline database for this user and starts syncing. Switching users stops the previous one. */
 export function openOfflineDb(userId: string): Promise<OfflineDb> {
   if (active?.userId === userId) return active.promise;
+  // Close the previous user's database first: closeOfflineDb() clears the HTTP offline user, so setting the new one
+  // before it (as this used to) left the HTTP cache/queue permanently signed out.
+  void closeOfflineDb(true);
   setHttpOfflineUser(userId);
-  void closeOfflineDb();
   const promise = (async () => {
     const store = await openLocalStore(userId);
     const db = new OfflineDb(userId, store);
@@ -67,11 +69,16 @@ export function openOfflineDb(userId: string): Promise<OfflineDb> {
   return promise;
 }
 
+/** The offline database of the signed-in user, if one is open (for code outside React, e.g. Capture). */
+export function getActiveOfflineDb(): Promise<OfflineDb> | null {
+  return active?.promise ?? null;
+}
+
 /** Stops syncing and releases the store (logout / user switch). Local data stays on the device. */
-export async function closeOfflineDb(): Promise<void> {
+export async function closeOfflineDb(keepHttpUser = false): Promise<void> {
   const current = active;
   active = null;
-  setHttpOfflineUser(null);
+  if (!keepHttpUser) setHttpOfflineUser(null);
   if (current) {
     try {
       (await current.promise).close();

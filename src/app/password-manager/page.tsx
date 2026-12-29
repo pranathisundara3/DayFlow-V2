@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import type { Credential } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -45,8 +45,8 @@ function SensitiveInput({ id, fieldName, value, onToggle, onCopy, isVisible }: {
   return (
     <div className="flex items-center gap-0.5">
       <Input type={isVisible ? 'text' : 'password'} value={isVisible ? String(value) : '••••••••••'} readOnly className="text-xs bg-muted/50 h-7 px-1 py-0.5" />
-      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => onToggle(id, fieldName)}>{isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
-      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => onCopy(value, fieldName)}><Copy className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`${isVisible ? 'Hide' : 'Show'} ${fieldName}`} onClick={() => onToggle(id, fieldName)}>{isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
+      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`Copy ${fieldName}`} onClick={() => onCopy(value, fieldName)}><Copy className="h-3.5 w-3.5" /></Button>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function CredentialDialog({ isOpen, onOpenChange, onSave, credential }: { isOpen
     }, [credential, isOpen]);
     
     const handleSaveClick = () => {
-        if (!name) return;
+        if (!name.trim()) return;
         const credData: Omit<Credential, 'id' | 'lastUpdated'> = { name, category, ...(category === 'Banking' ? { accountNumber, ifscCode, upiPin, netbankingId, mpin, netbankingPassword, transactionPassword } : { username, password, website }) };
         onSave(credData, credential?.id);
     };
@@ -154,8 +154,12 @@ export default function PasswordManagerPage() {
     return () => { cancelled = true; };
   }, [user, toast]);
 
+  const saving = useRef(false); // a double-click must not create the credential twice
   const handleSaveCredential = async (data: Omit<Credential, 'id' | 'lastUpdated'>, id?: string) => {
-    const { name, category, ...fields } = data;
+    if (saving.current) return;
+    saving.current = true;
+    const { name: rawName, category, ...fields } = data;
+    const name = rawName.trim();
     const encryptedData: Record<string, string> = {};
     Object.entries(fields).forEach(([key, value]) => {
       if (value !== undefined) encryptedData[key] = String(value);
@@ -179,10 +183,13 @@ export default function PasswordManagerPage() {
       setEditingCredential(null);
     } catch (err) {
       toast({ variant: 'destructive', title: 'Error', description: err instanceof ApiError ? err.message : 'Failed to save credential.' });
+    } finally {
+      saving.current = false;
     }
   };
 
   const handleDeleteCredential = async (id: string) => {
+    if (!window.confirm('Delete this credential? This cannot be undone.')) return;
     const previous = credentials;
     setCredentials(prev => prev.filter(c => c.id !== id));
     try {
@@ -251,7 +258,7 @@ export default function PasswordManagerPage() {
                                             {isExpanded && (
                                                 <CardContent className="space-y-1 flex-grow p-1.5 pt-0 sm:p-2 sm:pt-0">
                                                   {cred.category === 'Banking' ? ( <> {cred.accountNumber && <p className="text-xs"><strong>Acc No:</strong> {cred.accountNumber}</p>} {cred.ifscCode && <p className="text-xs"><strong>IFSC:</strong> {cred.ifscCode}</p>} {cred.netbankingId && <p className="text-xs"><strong>Netbanking ID:</strong> {cred.netbankingId}</p>} {cred.upiPin && <div><strong className="text-xs">UPI PIN:</strong><SensitiveInput id={cred.id} fieldName="upiPin" value={cred.upiPin} isVisible={!!visibilities[cred.id]?.upiPin} onToggle={handleToggleVisibility} onCopy={handleCopy} /></div>} {cred.mpin && <div><strong className="text-xs">MPIN:</strong><SensitiveInput id={cred.id} fieldName="mpin" value={cred.mpin} isVisible={!!visibilities[cred.id]?.mpin} onToggle={handleToggleVisibility} onCopy={handleCopy} /></div>} {cred.netbankingPassword && <div><strong className="text-xs">NB Pass:</strong><SensitiveInput id={cred.id} fieldName="netbankingPassword" value={cred.netbankingPassword} isVisible={!!visibilities[cred.id]?.netbankingPassword} onToggle={handleToggleVisibility} onCopy={handleCopy} /></div>} {cred.transactionPassword && <div><strong className="text-xs">Txn Pass:</strong><SensitiveInput id={cred.id} fieldName="transactionPassword" value={cred.transactionPassword} isVisible={!!visibilities[cred.id]?.transactionPassword} onToggle={handleToggleVisibility} onCopy={handleCopy} /></div>} </>
-                                                  ) : ( <> {cred.username && <p className="text-xs"><strong>Username:</strong> {cred.username}</p>} {cred.website && <p className="text-xs"><strong>Website:</strong> <a href={cred.website} target="_blank" rel="noreferrer" className="text-primary hover:underline truncate block">{cred.website}</a></p>} {cred.password && <div><strong className="text-xs">Password:</strong><SensitiveInput id={cred.id} fieldName="password" value={cred.password} isVisible={!!visibilities[cred.id]?.password} onToggle={handleToggleVisibility} onCopy={handleCopy} /></div>} </>)}
+                                                  ) : ( <> {cred.username && <p className="text-xs"><strong>Username:</strong> {cred.username}</p>} {cred.website && <p className="text-xs"><strong>Website:</strong> <a href={/^https?:\/\//i.test(cred.website) ? cred.website : `https://${cred.website}`} target="_blank" rel="noreferrer" className="text-primary hover:underline truncate block">{cred.website}</a></p>} {cred.password && <div><strong className="text-xs">Password:</strong><SensitiveInput id={cred.id} fieldName="password" value={cred.password} isVisible={!!visibilities[cred.id]?.password} onToggle={handleToggleVisibility} onCopy={handleCopy} /></div>} </>)}
                                                 </CardContent>
                                             )}
                                             <CardFooter className="justify-end gap-0.5 p-1.5 pt-0 sm:p-2 sm:pt-0 mt-auto">

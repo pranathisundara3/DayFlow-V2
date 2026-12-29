@@ -220,7 +220,7 @@ function GoalCard({
 }) {
   const pct = progressOf(goal);
   return (
-    <Card className={cn('flex flex-col', goal.status !== 'active' && 'opacity-80')}>
+    <Card className={cn('flex min-w-0 flex-col', goal.status !== 'active' && 'opacity-80')}>
       <CardHeader className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{categoryLabel(goal.category)}</Badge>
@@ -245,7 +245,7 @@ function GoalCard({
               return (
                 <li key={i} className="flex items-start gap-2">
                   <Checkbox id={id} checked={m.done} onCheckedChange={() => onToggleMilestone(goal, i)} className="mt-0.5" />
-                  <label htmlFor={id} className={cn('flex-1 cursor-pointer text-sm break-words', m.done && 'line-through text-muted-foreground')}>
+                  <label htmlFor={id} className={cn('min-w-0 flex-1 cursor-pointer text-sm break-words', m.done && 'line-through text-muted-foreground')}>
                     {m.text}
                   </label>
                 </li>

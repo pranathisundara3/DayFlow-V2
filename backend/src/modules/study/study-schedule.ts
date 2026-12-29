@@ -38,7 +38,8 @@ export function computeRevision(stage: number, date: string, rating: Rating): Re
   let newStage: number;
   let mastery: Mastery;
   if (rating === 'again') {
-    newStage = Math.max(0, stage - 1);
+    // "Again" restarts the schedule (the UI promises this): a forgotten topic must come back tomorrow, not in a month.
+    newStage = 0;
     mastery = 'needs_revision';
   } else {
     newStage = Math.min(MAX_STAGE, stage + (rating === 'easy' ? 2 : 1));

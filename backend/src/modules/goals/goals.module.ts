@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { Body, Controller, Delete, Get, Injectable, NotFoundException, Module, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Module, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Type } from 'class-transformer';
 import {
@@ -100,6 +100,15 @@ class GoalDto {
 
 class UpdateGoalDto extends PartialType(GoalDto) {}
 
+/** The regex alone lets 2026-99-99 through, which the UI cannot render. */
+function assertRealDate(value: string | null | undefined): void {
+  if (!value) return;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new BadRequestException('targetDate must be a real calendar date');
+  }
+}
+
 @Injectable()
 class GoalsService {
   constructor(@InjectModel(Goal.name) private readonly model: Model<Goal>) {}
@@ -109,10 +118,12 @@ class GoalsService {
   }
 
   create(userId: string, dto: GoalDto) {
+    assertRealDate(dto.targetDate);
     return this.model.create({ ...dto, userId });
   }
 
   update(userId: string, id: string, dto: UpdateGoalDto) {
+    assertRealDate(dto.targetDate);
     return orNotFound(
       this.model.findOneAndUpdate({ _id: id, userId }, dto, { new: true, runValidators: true }).exec(),
       'Goal',

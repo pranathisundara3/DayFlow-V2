@@ -36,7 +36,9 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MESSAGE = 'date must be in YYYY-MM-DD format';
 
 function assertValidDate(value: string): void {
-  const valid = DATE_REGEX.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+  // An impossible date such as 2026-13-45 parses to Invalid Date, whose toISOString() throws a RangeError (500).
+  const parsed = new Date(`${value}T00:00:00Z`);
+  const valid = DATE_REGEX.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
   if (!valid) throw new BadRequestException(DATE_MESSAGE);
 }
 

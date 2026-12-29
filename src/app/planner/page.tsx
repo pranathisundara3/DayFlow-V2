@@ -15,6 +15,7 @@ import type { PlannerItem } from '@/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
+import { useToast } from '@/hooks/use-toast';
 
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -27,6 +28,7 @@ const getCurrentDayName = () => {
 
 export default function PlannerPage() {
     const { user } = useAuth();
+    const { toast } = useToast();
     const [weeklySchedule, setWeeklySchedule] = useState<Record<string, PlannerItem[]>>({});
     const [selectedDay, setSelectedDay] = useState(getCurrentDayName());
     const [isLoading, setIsLoading] = useState(true);
@@ -55,16 +57,26 @@ export default function PlannerPage() {
 
     const saveSchedule = async (newSchedule: Record<string, PlannerItem[]>) => {
         if (!user) return;
+        const previous = weeklySchedule;
         setWeeklySchedule(newSchedule);
         try {
             await apiFetch('/planner', { method: 'PUT', body: JSON.stringify({ days: newSchedule }) });
         } catch (error) {
             console.error('Failed to save schedule:', error);
+            setWeeklySchedule(previous);
+            toast({ variant: 'destructive', title: 'Could not save schedule', description: error instanceof Error ? error.message : 'Please try again.' });
         }
     };
     
     const handleAddAdhocItem = () => {
-        if (!newItemTitle.trim() || newItemStartTime >= newItemEndTime) return;
+        if (!newItemTitle.trim()) {
+            toast({ variant: 'destructive', title: 'Add a title', description: 'Give the item a title first.' });
+            return;
+        }
+        if (!newItemStartTime || !newItemEndTime || newItemStartTime >= newItemEndTime) {
+            toast({ variant: 'destructive', title: 'Check the times', description: 'The end time must be after the start time.' });
+            return;
+        }
         const daysToUpdate = newItemAddToAllWeek ? daysOfWeek : [selectedDay];
         const newSchedule = { ...weeklySchedule };
 

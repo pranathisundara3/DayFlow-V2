@@ -62,7 +62,11 @@ export default function ProfilePage() {
   }, [user]);
 
   const handleSaveUsername = async () => {
-    if (!user || !username.trim()) return;
+    if (!user) return;
+    if (!username.trim()) {
+      toast({ variant: 'destructive', title: 'Username required', description: 'Enter a username before saving.' });
+      return;
+    }
     setIsLoading(true);
     const finalUsername = username.trim();
     try {
@@ -236,7 +240,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="username">Username</Label>
-                    <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} disabled={isLoading} />
+                    <Input id="username" maxLength={100} value={username} onChange={(e) => setUsername(e.target.value)} disabled={isLoading} />
                 </div>
             </CardContent>
             <CardFooter><Button onClick={handleSaveUsername} disabled={isLoading}><Save className="mr-2 h-4 w-4" /> Save Username</Button></CardFooter>

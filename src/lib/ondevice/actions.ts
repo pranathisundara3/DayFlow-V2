@@ -1,5 +1,7 @@
 import { apiFetch } from '@/lib/api-client';
 import { toDateKey } from '@/lib/quick-add-parse';
+import { AGENDA_COLLECTION, type AgendaFields } from '@/lib/offline/agenda';
+import { getActiveOfflineDb } from '@/lib/offline/session';
 import type { ProposedAction } from './types';
 
 // Limits mirror the backend DTOs (expenses.module.ts, notes.module.ts, agenda.module.ts).
@@ -35,16 +37,12 @@ export function validateAction(a: ProposedAction): string | null {
   }
 }
 
-/**
- * TODO(offline-sync): agenda writes will move to the local-first store. When that lands, re-point
- * ONLY this function; nothing else in capture depends on how agenda items are stored.
- */
+/** Agenda lives in the local-first store (what Today reads), so it works offline and syncs later. */
 async function writeAgenda(a: { title: string; date: string; time?: string }): Promise<void> {
-  await apiFetch('/agenda', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ date: a.date, title: a.title.trim(), ...(a.time ? { time: a.time } : {}) }),
-  });
+  const opening = getActiveOfflineDb();
+  if (!opening) throw new ActionError('The agenda is still starting. Try again in a moment.');
+  const db = await opening;
+  await db.collection<AgendaFields>(AGENDA_COLLECTION).put({ date: a.date, title: a.title.trim(), done: false, ...(a.time ? { time: a.time } : {}) });
 }
 
 /** Writes a confirmed proposal through the existing APIs. Throws ActionError with a readable message. */

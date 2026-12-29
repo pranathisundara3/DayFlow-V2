@@ -91,10 +91,21 @@ export function SleepCard({ date }: { date: string }) {
             method: 'PATCH',
             body: JSON.stringify(body),
           });
-          confirmed.current = saved;
+          // Offline the reply is simulated from our own edit and may lack the other time and the hours: keep what we
+          // already know and apply the edit on top, so a half-answer never blanks the card.
+          const merged: SleepLog = { ...(confirmed.current ?? {}), ...saved };
+          for (const k of Object.keys(body) as TimeField[]) {
+            if (body[k] === null) delete merged[k];
+            else if (saved[k] === undefined) merged[k] = body[k] ?? undefined;
+          }
+          if (saved.sleepHours === undefined) {
+            if (merged.bedTime && merged.wakeTime) merged.sleepHours = hoursBetween(merged.bedTime, merged.wakeTime);
+            else delete merged.sleepHours;
+          }
+          confirmed.current = merged;
           if (dateRef.current === forDate && Object.keys(pending.current).length === 0) {
-            setTimes({ bedTime: saved.bedTime ?? '', wakeTime: saved.wakeTime ?? '' });
-            setServerHours(saved.sleepHours);
+            setTimes({ bedTime: merged.bedTime ?? '', wakeTime: merged.wakeTime ?? '' });
+            setServerHours(merged.sleepHours);
           }
         } catch (err) {
           toast({

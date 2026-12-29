@@ -35,7 +35,7 @@ function BackupAndRestore() {
             return;
         }
         try {
-            const [userProfile, tasks, transactions, budget, habits, gym, notes, credentials, notifications, planner] = await Promise.all([
+            const [userProfile, tasks, transactions, budget, habits, gym, notes, credentials, notifications, planner, journal, goals] = await Promise.all([
                 apiFetch<any>('/users/me'),
                 apiFetch<any[]>('/tasks'),
                 apiFetch<any[]>('/expenses/transactions'),
@@ -46,9 +46,11 @@ function BackupAndRestore() {
                 apiFetch<any[]>('/credentials'),
                 apiFetch<any[]>('/notifications'),
                 apiFetch<any>('/planner'),
+                apiFetch<any[]>('/journal'),
+                apiFetch<any[]>('/goals'),
             ]);
 
-            const backupData = { userProfile, tasks, transactions, budget, habits, gym, notes, credentials, notifications, planner };
+            const backupData = { userProfile, tasks, transactions, budget, habits, gym, notes, credentials, notifications, planner, journal, goals };
             const json = JSON.stringify(backupData, null, 2);
             const blob = new Blob([json], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -80,8 +82,8 @@ function BackupAndRestore() {
 
                 const restoreOps: Promise<any>[] = [];
                 if (backupData.userProfile) {
-                    const { username, theme, phoneNumber } = backupData.userProfile;
-                    restoreOps.push(apiFetch('/users/me', { method: 'PATCH', body: JSON.stringify({ username, theme, phoneNumber }) }));
+                    const { username, theme, phoneNumber, preferences } = backupData.userProfile;
+                    restoreOps.push(apiFetch('/users/me', { method: 'PATCH', body: JSON.stringify({ username, theme, phoneNumber, ...(preferences ? { preferences } : {}) }) }));
                 }
                 if (Array.isArray(backupData.tasks)) {
                     restoreOps.push(...backupData.tasks.map((t: any) => apiFetch('/tasks', { method: 'POST', body: JSON.stringify(stripServerFields(t)) })));
@@ -93,7 +95,7 @@ function BackupAndRestore() {
                     restoreOps.push(apiFetch('/expenses/budget', { method: 'PATCH', body: JSON.stringify({ amountCents: backupData.budget.amountCents }) }));
                 }
                 if (Array.isArray(backupData.habits) && backupData.habits.length > 0) {
-                    restoreOps.push(apiFetch('/habits', { method: 'PATCH', body: JSON.stringify(backupData.habits.map(stripServerFields)) }));
+                    restoreOps.push(apiFetch('/habits', { method: 'PATCH', body: JSON.stringify(backupData.habits.map((h: any) => ({ completions: {}, ...stripServerFields(h) }))) }));
                 }
                 if (backupData.gym) {
                     restoreOps.push(apiFetch('/habits/gym', { method: 'PATCH', body: JSON.stringify({ data: backupData.gym.data || {} }) }));
@@ -106,6 +108,12 @@ function BackupAndRestore() {
                 }
                 if (Array.isArray(backupData.notifications)) {
                     restoreOps.push(...backupData.notifications.map((n: any) => apiFetch('/notifications', { method: 'POST', body: JSON.stringify({ ...stripServerFields(n), date: (n.date as string).slice(0, 10) }) })));
+                }
+                if (Array.isArray(backupData.journal)) {
+                    restoreOps.push(...backupData.journal.map((j: any) => apiFetch('/journal', { method: 'POST', body: JSON.stringify(stripServerFields(j)) })));
+                }
+                if (Array.isArray(backupData.goals)) {
+                    restoreOps.push(...backupData.goals.map((g: any) => apiFetch('/goals', { method: 'POST', body: JSON.stringify(stripServerFields(g)) })));
                 }
                 if (backupData.planner) {
                     restoreOps.push(apiFetch('/planner', { method: 'PUT', body: JSON.stringify({ days: backupData.planner.days || {} }) }));

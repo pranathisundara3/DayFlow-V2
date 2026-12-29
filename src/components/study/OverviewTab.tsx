@@ -280,7 +280,7 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
               <li key={subject._id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                 {time.hasPlan ? (
                   <>
-                    <p className="text-sm">
+                    <p className="break-words text-sm">
                       <span className="font-medium">{subject.name}</span>
                       <span className="text-muted-foreground">
                         {' '}
@@ -291,7 +291,7 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-medium">{subject.name}</p>
+                    <p className="break-words text-sm font-medium">{subject.name}</p>
                     <SetPlanHint onGoTo={onGoTo} />
                   </>
                 )}
@@ -390,7 +390,7 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="exam-date">Date</Label>
-                <Input id="exam-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+                <Input id="exam-date" type="date" min={todayKey()} value={date} onChange={(e) => setDate(e.target.value)} required />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="exam-type">Type</Label>

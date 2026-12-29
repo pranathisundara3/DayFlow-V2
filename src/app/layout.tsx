@@ -1,13 +1,51 @@
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { PT_Sans, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider } from '@/hooks/use-auth';
+
+// Self-hosted by next/font: no render-blocking request to fonts.googleapis.com and the fonts work offline.
+const ptSans = PT_Sans({
+  subsets: ['latin'],
+  weight: ['400', '700'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-pt-sans',
+});
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-space-grotesk',
+});
 
 export const metadata: Metadata = {
   title: 'DayFlow',
   description: 'Manage your day, expenses, habits, and notes all in one place.',
   manifest: '/manifest.json',
+  applicationName: 'DayFlow',
+  icons: {
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  appleWebApp: { capable: true, title: 'DayFlow', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
+  // Next only emits the generic mobile-web-app-capable tag; iPhone Safari still looks for the Apple one.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
+};
+
+// viewport-fit=cover lets the app draw under the notch; the header and bottom bar pad themselves with env(safe-area-inset-*).
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f9fafb' },
+    { media: '(prefers-color-scheme: dark)', color: '#030f0f' },
+  ],
 };
 
 const ThemeInitializer = () => {
@@ -24,6 +62,10 @@ const ThemeInitializer = () => {
       } else {
         document.documentElement.classList.remove('dark');
       }
+      // A manual light/dark choice overrides the OS setting, so keep the browser bar colour in step with it.
+      if (theme === 'dark' || theme === 'light') {
+        document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute('content', theme === 'dark' ? '#030f0f' : '#f9fafb'); });
+      }
     })();
   `;
   return <script dangerouslySetInnerHTML={{ __html: script }} />;
@@ -37,50 +79,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#8a7ff2" />
-        <link rel="icon" href="/favicon.jpeg" sizes="any" />
-        <link rel="apple-touch-icon" href="/favicon.jpeg" />
-        <link rel="manifest" href="/manifest.json" />
-
-        {/* PWA Splash Screens */}
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <link
-          rel="apple-touch-startup-image"
-          href="/splash-screen.jpeg"
-          media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
-        />
-        <link
-          rel="apple-touch-startup-image"
-          href="/splash-screen.jpeg"
-          media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)"
-        />
-        <link
-          rel="apple-touch-startup-image"
-          href="/splash-screen.jpeg"
-          media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
-        />
-        <link
-          rel="apple-touch-startup-image"
-          href="/splash-screen.jpeg"
-          media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)"
-        />
-        <link
-          rel="apple-touch-startup-image"
-          href="/splash-screen.jpeg"
-          media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)"
-        />
-        <link
-          rel="apple-touch-startup-image"
-          href="/splash-screen.jpeg"
-          media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)"
-        />
-
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet" />
         <ThemeInitializer />
       </head>
-      <body className="font-body antialiased" suppressHydrationWarning>
+      <body className={`${ptSans.variable} ${spaceGrotesk.variable} font-body antialiased`} suppressHydrationWarning>
         <AuthProvider>
           {children}
           <Toaster />

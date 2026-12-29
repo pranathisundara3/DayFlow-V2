@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import type { Note } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
@@ -18,6 +18,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
+import { useToast } from '@/hooks/use-toast';
 
 type Layout = 'grid' | 'list';
 
@@ -61,6 +62,8 @@ function ViewNoteDialog({ note, isOpen, onOpenChange }: { note: Note | null, isO
 }
 
 function NewNoteCard({ onSave, onCancel }: { onSave: (note: Omit<Note, 'id' | 'createdAt'>) => void; onCancel: () => void; }) {
+  const { toast } = useToast();
+  const needText = () => toast({ variant: 'destructive', title: 'Nothing to save', description: 'Give the note a title and some content.' });
   const [title, setTitle] = useState('');
   const [type, setType] = useState<'text' | 'checklist'>('text');
   const [textContent, setTextContent] = useState('');
@@ -74,9 +77,9 @@ function NewNoteCard({ onSave, onCancel }: { onSave: (note: Omit<Note, 'id' | 'c
     if (checklistItems.length > 1) setChecklistItems(checklistItems.filter((_, i) => i !== index));
   };
   const handleSaveClick = () => {
-    if (!title.trim()) return;
+    if (!title.trim()) return needText();
     const content = type === 'text' ? textContent : checklistItems.filter(item => item.text.trim() !== '');
-    if ((type === 'text' && (content as string).trim() === '') || (type === 'checklist' && (content as any[]).length === 0)) return;
+    if ((type === 'text' && (content as string).trim() === '') || (type === 'checklist' && (content as any[]).length === 0)) return needText();
     onSave({ title, content, type });
   };
 
@@ -85,7 +88,7 @@ function NewNoteCard({ onSave, onCancel }: { onSave: (note: Omit<Note, 'id' | 'c
       <CardHeader>
         <div className="flex justify-between items-center gap-2">
             <Input placeholder="Note Title..." value={title} onChange={(e) => setTitle(e.target.value)} className="text-lg font-headline font-bold border-0 shadow-none focus-visible:ring-0 p-0 h-auto" />
-            <Button variant="ghost" size="icon" onClick={onCancel} className="h-8 w-8"><X className="h-4 w-4" /></Button>
+            <Button aria-label="Cancel" variant="ghost" size="icon" onClick={onCancel} className="h-8 w-8"><X className="h-4 w-4" /></Button>
         </div>
         <Select value={type} onValueChange={(v) => setType(v as 'text' | 'checklist')}>
             <SelectTrigger className="w-[180px] h-8 text-xs"><SelectValue placeholder="Note Type" /></SelectTrigger>
@@ -102,7 +105,7 @@ function NewNoteCard({ onSave, onCancel }: { onSave: (note: Omit<Note, 'id' | 'c
                 <div key={index} className="flex items-center gap-2">
                   <Checkbox disabled />
                   <Input value={item.text} onChange={(e) => handleItemChange(index, e.target.value)} placeholder={`List item ${index + 1}`} className="h-8"/>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive flex-shrink-0" onClick={() => handleRemoveItem(index)} disabled={checklistItems.length <= 1}><Trash2 className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" aria-label={`Remove item ${index + 1}`} className="h-8 w-8 text-destructive flex-shrink-0" onClick={() => handleRemoveItem(index)} disabled={checklistItems.length <= 1}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
               <Button variant="outline" size="sm" onClick={handleAddItem} className="mt-2"><PlusCircle className="mr-2 h-4 w-4" /> Add Item</Button>
@@ -116,6 +119,8 @@ function NewNoteCard({ onSave, onCancel }: { onSave: (note: Omit<Note, 'id' | 'c
 }
 
 function EditNoteCard({ note, onSave, onCancel, onDelete }: { note: Note; onSave: (note: Note) => void; onCancel: () => void; onDelete: (noteId: string) => void; }) {
+  const { toast } = useToast();
+  const needText = () => toast({ variant: 'destructive', title: 'Nothing to save', description: 'Give the note a title and some content.' });
   const [title, setTitle] = useState(note.title);
   const [textContent, setTextContent] = useState(typeof note.content === 'string' ? note.content : '');
   const [checklistItems, setChecklistItems] = useState(Array.isArray(note.content) ? [...note.content] : [{ text: '', completed: false }]);
@@ -125,9 +130,9 @@ function EditNoteCard({ note, onSave, onCancel, onDelete }: { note: Note; onSave
   const handleItemCompletionChange = (index: number, isChecked: boolean) => { const newItems = [...checklistItems]; newItems[index].completed = isChecked; setChecklistItems(newItems); };
   const handleRemoveItem = (index: number) => { if (checklistItems.length > 1) setChecklistItems(checklistItems.filter((_, i) => i !== index)); };
   const handleSaveClick = () => {
-    if (!title.trim()) return;
+    if (!title.trim()) return needText();
     const content = note.type === 'text' ? textContent : checklistItems.filter(item => item.text.trim() !== '');
-    if ((note.type === 'text' && (content as string).trim() === '') || (note.type === 'checklist' && (content as any[]).length === 0)) return;
+    if ((note.type === 'text' && (content as string).trim() === '') || (note.type === 'checklist' && (content as any[]).length === 0)) return needText();
     const updatedNote: Note = { ...note, title, content, type: note.type, };
     onSave(updatedNote);
   };
@@ -148,7 +153,7 @@ function EditNoteCard({ note, onSave, onCancel, onDelete }: { note: Note; onSave
                 <div key={index} className="flex items-center gap-2">
                   <Checkbox checked={item.completed} onCheckedChange={(checked) => handleItemCompletionChange(index, !!checked)} />
                   <Input value={item.text} onChange={(e) => handleItemTextChange(index, e.target.value)} placeholder={`List item ${index + 1}`} />
-                  <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive flex-shrink-0" onClick={() => handleRemoveItem(index)} disabled={checklistItems.length <= 1}><Trash2 className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" aria-label={`Remove item ${index + 1}`} className="h-10 w-10 text-destructive flex-shrink-0" onClick={() => handleRemoveItem(index)} disabled={checklistItems.length <= 1}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
               <Button variant="outline" size="sm" onClick={handleAddItem} className="mt-2"><PlusCircle className="mr-2 h-4 w-4" /> Add Item</Button>
@@ -192,6 +197,8 @@ function NoteCard({ note, onEdit, onView }: { note: Note; onEdit: () => void; on
 
 export default function NotesPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const busy = useRef(false); // blocks a double-click from saving the same note twice
   const [notes, setNotes] = useState<Note[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [layout, setLayout] = useState<Layout>('grid');
@@ -210,15 +217,21 @@ export default function NotesPage() {
       })
       .catch((err) => {
         console.error('Failed to load notes:', err);
-        if (!cancelled) setNotes([]);
+        if (!cancelled) {
+          setNotes([]);
+          toast({ variant: 'destructive', title: 'Could not load notes', description: 'Check your connection and reload.' });
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const handleSaveNote = async (newNoteData: Omit<Note, 'id' | 'createdAt'>) => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const createdNote = await apiFetch<NoteApiResponse>('/notes', {
         method: 'POST',
@@ -228,10 +241,15 @@ export default function NotesPage() {
       setIsAddingNote(false);
     } catch (err) {
       console.error('Failed to create note:', err);
+      toast({ variant: 'destructive', title: 'Could not save note', description: err instanceof Error ? err.message : 'Please try again.' });
+    } finally {
+      busy.current = false;
     }
   };
 
   const handleUpdateNote = async (updatedNote: Note) => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       const savedNote = await apiFetch<NoteApiResponse>(`/notes/${updatedNote.id}`, {
         method: 'PATCH',
@@ -241,6 +259,9 @@ export default function NotesPage() {
       setEditingNoteId(null);
     } catch (err) {
       console.error('Failed to update note:', err);
+      toast({ variant: 'destructive', title: 'Could not update note', description: err instanceof Error ? err.message : 'Please try again.' });
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -251,6 +272,7 @@ export default function NotesPage() {
       setEditingNoteId(null);
     } catch (err) {
       console.error('Failed to delete note:', err);
+      toast({ variant: 'destructive', title: 'Could not delete note', description: err instanceof Error ? err.message : 'Please try again.' });
     }
   };
   
@@ -282,8 +304,8 @@ export default function NotesPage() {
           </div>
           <div className="mt-4 flex gap-2">
             <div className="relative flex-grow"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search notes..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/></div>
-            <Button variant={layout === 'grid' ? 'default' : 'outline'} size="icon" onClick={() => setLayout('grid')}><LayoutGrid className="h-4 w-4" /></Button>
-            <Button variant={layout === 'list' ? 'default' : 'outline'} size="icon" onClick={() => setLayout('list')}><List className="h-4 w-4" /></Button>
+            <Button aria-label="Grid layout" variant={layout === 'grid' ? 'default' : 'outline'} size="icon" onClick={() => setLayout('grid')}><LayoutGrid className="h-4 w-4" /></Button>
+            <Button aria-label="List layout" variant={layout === 'list' ? 'default' : 'outline'} size="icon" onClick={() => setLayout('list')}><List className="h-4 w-4" /></Button>
           </div>
         </header>
 

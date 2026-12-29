@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { differenceInCalendarDays, format, getDaysInMonth } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -105,6 +105,15 @@ export default function YearPage() {
 
   const today = format(new Date(), 'yyyy-MM-dd');
 
+  // On a phone the grid is wider than the screen: start with today's column in view instead of January's.
+  const gridScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = gridScroll.current;
+    const now = new Date();
+    if (isLoading || !el || year !== now.getFullYear() || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft = Math.max(0, (now.getDate() / 31) * el.scrollWidth - el.clientWidth / 2);
+  }, [isLoading, year]);
+
   const stats = useMemo(() => {
     const totals: Record<Source, number> = { habits: 0, expenses: 0, notes: 0, tasks: 0, journal: 0, study: 0, health: 0 };
     let daysLogged = 0;
@@ -188,7 +197,7 @@ export default function YearPage() {
             ) : (
               <>
                 {failed && <p className="mb-3 text-sm text-destructive">Could not load your activity. Showing an empty year.</p>}
-                <div className="overflow-x-auto">
+                <div ref={gridScroll} className="overflow-x-auto">
                   <div className="min-w-[640px] space-y-1.5">
                     {MONTHS.map((label, m) => {
                       const days = getDaysInMonth(new Date(year, m, 1));

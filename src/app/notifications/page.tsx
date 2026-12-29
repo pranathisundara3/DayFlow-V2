@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
+import { useToast } from '@/hooks/use-toast';
 
 type ApiNotification = {
   _id: string;
@@ -39,22 +40,23 @@ function NotificationCard({ notification, onToggleRead, onDelete }: {
     return (
         <Card className={cn('transition-colors', !notification.read && 'bg-primary/5 border-primary/20')}>
             <CardHeader className="flex flex-row items-start justify-between gap-4 p-4">
-                <div className="flex items-start gap-4">
+                <div className="flex min-w-0 items-start gap-4">
                     <div className={cn("mt-1", !notification.read ? 'text-primary' : 'text-muted-foreground')}><BellRing className="h-5 w-5" /></div>
-                    <div><CardTitle className="text-base">{notification.title}</CardTitle><CardDescription>{format(parseISO(notification.date), 'PPP')}</CardDescription></div>
+                    <div className="min-w-0"><CardTitle className="break-words text-base">{notification.title}</CardTitle><CardDescription>{format(parseISO(notification.date), 'PPP')}</CardDescription></div>
                 </div>
                 <div className="flex items-center flex-shrink-0">
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onToggleRead(notification.id)}>{notification.read ? <Mail className="h-4 w-4 text-muted-foreground" /> : <Check className="h-4 w-4 text-primary" />}<span className="sr-only">Mark as {notification.read ? 'unread' : 'read'}</span></Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => onDelete(notification.id)}><Trash2 className="h-4 w-4" /><span className="sr-only">Delete reminder</span></Button>
                 </div>
             </CardHeader>
-            <CardContent className="p-4 pt-0 pl-14"><p className="text-sm text-foreground/80">{notification.message}</p></CardContent>
+            <CardContent className="p-4 pt-0 pl-14"><p className="break-words text-sm text-foreground/80">{notification.message}</p></CardContent>
         </Card>
     );
 }
 
 export default function NotificationsPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -84,6 +86,7 @@ export default function NotificationsPage() {
       await apiFetch(`/notifications/${id}`, { method: 'PATCH', body: JSON.stringify({ read: nextRead }) });
     } catch (error) {
       console.error('Failed to update notification:', error);
+      toast({ variant: 'destructive', title: 'Could not update reminder', description: 'Please try again.' });
       setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: !nextRead } : n)));
     }
   };
@@ -96,6 +99,7 @@ export default function NotificationsPage() {
       await Promise.all(toMark.map(n => apiFetch(`/notifications/${n.id}`, { method: 'PATCH', body: JSON.stringify({ read: true }) })));
     } catch (error) {
       console.error('Failed to mark all as read:', error);
+      toast({ variant: 'destructive', title: 'Could not mark all as read', description: 'Please try again.' });
       setNotifications(previous);
     }
   }
@@ -107,6 +111,7 @@ export default function NotificationsPage() {
       await apiFetch(`/notifications/${id}`, { method: 'DELETE' });
     } catch (error) {
       console.error('Failed to delete notification:', error);
+      toast({ variant: 'destructive', title: 'Could not delete reminder', description: 'Please try again.' });
       setNotifications(previous);
     }
   };

@@ -45,9 +45,13 @@ export function CapturePanel() {
   const onUnderstand = async () => {
     if (!engines || !text.trim()) return;
     setWorking('understand');
-    const r = await understand(text, engines);
-    setItems(r.actions.map((action) => ({ action, status: 'pending' as const })));
-    setNote(r.source === 'native' ? 'Understood by the on-device model.' : r.nativeTried ? 'The on-device model found nothing, so simple rules were used.' : 'Understood with simple offline rules (not an AI model).');
+    try {
+      const r = await understand(text, engines);
+      setItems(r.actions.map((action) => ({ action, status: 'pending' as const })));
+      setNote(r.source === 'native' ? 'Understood by the on-device model.' : r.nativeTried ? 'The on-device model found nothing, so simple rules were used.' : 'Understood with simple offline rules (not an AI model).');
+    } catch {
+      toast({ title: 'Could not understand that', description: 'Please try again.', variant: 'destructive' });
+    }
     setWorking(null);
   };
 

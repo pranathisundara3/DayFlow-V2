@@ -133,13 +133,17 @@ export function SessionsTab({ data }: { data: StudyData }) {
   const savingRef = useRef(false);
 
   // Mirror a restored timer into the picker.
+  // Wait for the subjects to load first, otherwise a known subject looks like "Other...".
+  const mirrored = useRef(false);
   useEffect(() => {
-    if (!timer.ready || timer.status === 'idle') return;
+    if (mirrored.current || !timer.ready || data.isLoading) return;
+    mirrored.current = true;
+    if (timer.status === 'idle') return;
     const s = timer.state;
     const known = s.subjectId && data.subjects.some((x) => x._id === s.subjectId);
     setPick(known ? { choice: s.subjectId as string, other: '', topicId: s.topicId ?? '' } : { choice: OTHER, other: s.subject, topicId: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timer.ready]);
+  }, [timer.ready, data.isLoading]);
 
   const daily = dailyProgress(data.sessions, preferences.targets.studyMinutes);
   const weekly = weeklyProgress(data.sessions, preferences.targets.studyWeeklyHours);

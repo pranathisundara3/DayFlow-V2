@@ -180,7 +180,8 @@ function SubjectCard({ subject, data, focused, onError, onDelete }: { subject: S
       throw e;
     });
 
-  const lines = [...new Set(draft.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))];
+  // Pasted syllabus lines often carry bullets or numbering ("- Paging", "2. Threads"); keep only the topic text.
+  const lines = [...new Set(draft.split(/\r?\n/).map((l) => l.trim().replace(/^(?:[-*•–—▪●○]+|\d{1,3}[.)])\s+/, '').trim()).filter(Boolean))];
 
   const addTopics = async () => {
     const names = lines.slice(0, MAX_BULK);

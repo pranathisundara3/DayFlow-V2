@@ -74,11 +74,12 @@ function Markdown({ content }: { content: string }) {
       }
       if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
         const ordered = /^\s*\d+[.)]\s+/.test(line);
+        const startNo = ordered ? parseInt(line.trim(), 10) : 1; // keep the model's numbering when a list is split by answer lines
         const items: string[] = [];
         while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
         const Tag = ordered ? 'ol' : 'ul';
         nodes.push(
-          <Tag key={k++} className={cn('space-y-1 pl-5', ordered ? 'list-decimal' : 'list-disc')}>
+          <Tag key={k++} {...(ordered ? { start: startNo } : {})} className={cn('space-y-1 pl-5', ordered ? 'list-decimal' : 'list-disc')}>
             {items.map((it, j) => <li key={j}>{inline(it, `li${k}-${j}`)}</li>)}
           </Tag>,
         );
