@@ -65,7 +65,7 @@ export function SyncBadge({ className }: { className?: string }) {
       role="status"
       aria-live="polite"
       title={s.error ?? (s.lastSyncedAt ? `Last synced ${new Date(s.lastSyncedAt).toLocaleTimeString()}` : undefined)}
-      className={cn('inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-xs font-medium', tone, className)}
+      className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted/60 px-2.5 py-1 text-xs font-medium', tone, className)}
     >
       <Icon className={cn('h-3.5 w-3.5', s.syncing && s.online && 'animate-spin')} aria-hidden="true" />
       <span>{label}</span>

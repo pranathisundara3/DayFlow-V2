@@ -40,6 +40,17 @@ const SOURCE_META: Record<Source, { label: string; unit: string; icon: LucideIco
   health: { label: 'Health', unit: 'health check-ins', icon: HeartPulse },
 };
 
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const UNIT_ONE: Record<Source, string> = {
+  habits: 'habit ticked',
+  expenses: 'expense logged',
+  notes: 'note written',
+  tasks: 'task done',
+  journal: 'journal entry',
+  study: 'study session',
+  health: 'health check-in',
+};
+
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -217,7 +228,7 @@ export default function YearPage() {
               <div className="space-y-3">
                 <div className="flex items-baseline gap-2">
                   <span className="font-headline text-5xl font-bold tabular-nums leading-none">{stats.daysLogged}</span>
-                  <span className="text-muted-foreground">days with something logged</span>
+                  <span className="text-muted-foreground">{plural(stats.daysLogged, 'day', 'days')} with something logged</span>
                 </div>
                 <div className="space-y-1.5">
                   <div
@@ -260,7 +271,7 @@ export default function YearPage() {
               <div className="today-card !p-4">
                 <p className="text-xs text-muted-foreground">Most active month</p>
                 <p className="font-headline text-xl font-semibold">{stats.bestMonth >= 0 ? format(new Date(year, stats.bestMonth, 1), 'MMMM') : '–'}</p>
-                <p className="text-xs text-muted-foreground">{stats.bestMonth >= 0 ? `${stats.monthDays[stats.bestMonth]} active days` : 'Nothing logged yet'}</p>
+                <p className="text-xs text-muted-foreground">{stats.bestMonth >= 0 ? `${stats.monthDays[stats.bestMonth]} active ${plural(stats.monthDays[stats.bestMonth], 'day', 'days')}` : 'Nothing logged yet'}</p>
               </div>
               <div className="today-card !p-4">
                 <p className="text-xs text-muted-foreground">Busiest weekday</p>
@@ -313,7 +324,7 @@ export default function YearPage() {
                     return (
                       <li key={s} className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1 text-sm">
                         <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                        {selectedLog?.[s]} {SOURCE_META[s].unit}
+                        {selectedLog?.[s]} {selectedLog?.[s] === 1 ? UNIT_ONE[s] : SOURCE_META[s].unit}
                       </li>
                     );
                   })}
@@ -333,7 +344,7 @@ export default function YearPage() {
                   <div key={m} className="today-card !p-3 sm:!p-4">
                     <div className="mb-2 flex items-baseline justify-between gap-1">
                       <h2 className="font-headline text-sm font-semibold sm:text-base">{format(first, 'MMMM')}</h2>
-                      <span className="text-[11px] text-muted-foreground tabular-nums">{stats.monthDays[m]} days</span>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">{stats.monthDays[m]} {plural(stats.monthDays[m], 'day', 'days')}</span>
                     </div>
                     <div className="mb-1 grid grid-cols-7 gap-[3px] text-center text-[9px] text-muted-foreground sm:gap-1" aria-hidden="true">
                       {WEEKDAYS.map((w, i) => (

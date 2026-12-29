@@ -139,6 +139,16 @@ const MOBILE_PRIMARY = ['/dashboard', '/study', '/notes', '/goals'];
 function BottomNav() {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
   const [open, setOpen] = useState(false);
+  // Hide the bar while the on-screen keyboard is open: it would float above the keys and cover the form.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
+    update();
+    vv.addEventListener('resize', update);
+    return () => vv.removeEventListener('resize', update);
+  }, []);
   const primary = MOBILE_PRIMARY.map((href) => navItems.find((item) => item.href === href)).filter((item): item is (typeof navItems)[number] => Boolean(item));
   const moreActive = !MOBILE_PRIMARY.includes(pathname);
   const itemClass = (active: boolean) =>
@@ -149,7 +159,10 @@ function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-sm md:hidden"
+      className={cn(
+        'fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-sm md:hidden',
+        keyboardOpen && 'hidden',
+      )}
     >
       <div className="flex h-16 items-center">
         {primary.map((item) => (

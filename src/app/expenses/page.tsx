@@ -183,7 +183,7 @@ export default function ExpensesPage() {
         <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1">
                 <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Previous month" onClick={() => shiftMonth(-1)}><ChevronLeft className="h-5 w-5" /></Button>
-                <h2 className="min-w-[8.5rem] text-center text-lg font-semibold" aria-live="polite">{format(monthStart, 'MMMM yyyy')}</h2>
+                <h2 className="min-w-[9.5rem] whitespace-nowrap text-center text-lg font-semibold" aria-live="polite">{format(monthStart, 'MMMM yyyy')}</h2>
                 <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Next month" disabled={isCurrentMonth} onClick={() => shiftMonth(1)}><ChevronRight className="h-5 w-5" /></Button>
             </div>
             <TransactionDialog onSave={handleAddTransaction}><Button className="h-10 shrink-0"><PlusCircle className="mr-2 h-4 w-4" />Add</Button></TransactionDialog>
