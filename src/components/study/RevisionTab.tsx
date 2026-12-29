@@ -123,7 +123,7 @@ export function RevisionTab({ data }: { data: StudyData }) {
                   </div>
                   <div className="flex flex-wrap gap-2" role="group" aria-label={`Rate revision of ${t.name}`}>
                     {RATINGS.map((r) => (
-                      <Button key={r.rating} type="button" size="sm" variant={r.rating === 'good' ? 'default' : 'outline'} className="rounded-full" title={r.hint} disabled={isBusy} onClick={() => revise(t, r.rating)}>
+                      <Button key={r.rating} type="button" size="sm" variant={r.rating === 'good' ? 'default' : 'outline'} className="h-10 rounded-full" title={r.hint} disabled={isBusy} onClick={() => revise(t, r.rating)}>
                         {r.label}
                       </Button>
                     ))}
@@ -160,7 +160,7 @@ export function RevisionTab({ data }: { data: StudyData }) {
               </div>
             ))}
             {(hiddenCount > 0 || showAll) && (
-              <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setShowAll((v) => !v)}>
+              <Button type="button" variant="ghost" className="h-10 rounded-full" onClick={() => setShowAll((v) => !v)}>
                 {showAll ? 'Show next 30 days only' : `Show all (${hiddenCount} later)`}
               </Button>
             )}

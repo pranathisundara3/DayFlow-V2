@@ -54,7 +54,7 @@ export function MasterySelector({ value, onChange, disabled }: { value: Mastery;
             disabled={disabled}
             onClick={() => !active && onChange(m)}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50',
+              'inline-flex h-10 items-center gap-1 rounded-full px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50',
               active ? MASTERY_STYLE[m].chip : 'text-muted-foreground hover:bg-muted',
               active && m === 'needs_revision' && 'shadow-sm',
             )}

@@ -136,7 +136,7 @@ function RatingPicker({
             variant={value === n ? 'default' : 'outline'}
             aria-pressed={value === n}
             aria-label={`${label} ${n} of 5, ${MOOD_LABELS[n - 1]}`}
-            className="h-9 flex-1 px-0"
+            className="h-10 min-w-0 flex-1 px-0"
             onClick={() => onChange(value === n ? null : n)}
           >
             {n}
@@ -156,6 +156,8 @@ export default function HealthPage() {
   const todayKey = toDateKey(new Date());
   const [logs, setLogs] = useState<HealthLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [date, setDate] = useState(todayKey);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -164,6 +166,8 @@ export default function HealthPage() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    setIsLoading(true);
+    setLoadError('');
     const from = toDateKey(subDays(new Date(), HISTORY_DAYS));
     apiFetch<HealthLog[]>(`/health-logs?from=${from}`)
       .then((docs) => {
@@ -171,7 +175,7 @@ export default function HealthPage() {
       })
       .catch((err) => {
         console.error('Failed to load health logs:', err);
-        toast({ variant: 'destructive', title: 'Could not load health data', description: err.message });
+        if (!cancelled) setLoadError('Could not reach the server. Check your connection and try again.');
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -180,7 +184,7 @@ export default function HealthPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user, reloadKey]);
 
   const logByDate = useMemo(() => new Map(logs.map((l) => [l.date, l])), [logs]);
 
@@ -274,14 +278,21 @@ export default function HealthPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto w-full max-w-5xl space-y-4 p-1 sm:p-2">
+      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-hidden p-1 sm:p-2">
         <header className="flex items-center gap-2">
           <HeartPulse className="h-6 w-6 text-primary" aria-hidden="true" />
           <h1 className="font-headline text-2xl font-bold">Health</h1>
         </header>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
+        {loadError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/60 p-3 text-sm">
+            <span className="min-w-0 text-muted-foreground">{loadError}</span>
+            <Button size="sm" variant="outline" className="h-10" onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>
+          </div>
+        )}
+
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <Card className="min-w-0">
             <CardHeader>
               <CardTitle className="text-lg">Daily check-in</CardTitle>
               <CardDescription>One log per day. Saving again updates it.</CardDescription>
@@ -301,13 +312,14 @@ export default function HealthPage() {
                     <Input
                       id="health-date"
                       type="date"
+                      className="w-full min-w-0"
                       value={date}
                       min={toDateKey(subDays(new Date(), HISTORY_DAYS))}
                       max={todayKey}
                       onChange={(e) => e.target.value && setDate(e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-3 [&>div]:min-w-0">
                     <div className="space-y-1.5">
                       <Label htmlFor="health-sleep">Sleep (hours)</Label>
                       <Input id="health-sleep" type="number" inputMode="decimal" min={0} max={24} step={0.25} value={form.sleepHours} onChange={(e) => setField('sleepHours', e.target.value)} placeholder={`${sleepTarget}`} />
@@ -325,7 +337,7 @@ export default function HealthPage() {
                       <Input id="health-weight" type="number" inputMode="decimal" min={20} max={500} step={0.1} value={form.weightKg} onChange={(e) => setField('weightKg', e.target.value)} />
                     </div>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
                     <RatingPicker label="Mood" value={form.mood} onChange={(v) => setField('mood', v)} />
                     <RatingPicker label="Energy" value={form.energy} onChange={(v) => setField('energy', v)} />
                   </div>
@@ -342,7 +354,7 @@ export default function HealthPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="min-w-0">
             <CardHeader>
               <CardTitle className="text-lg">Today vs. targets</CardTitle>
               <CardDescription>Targets come from your Me page.</CardDescription>
@@ -365,7 +377,7 @@ export default function HealthPage() {
           </Card>
         </div>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
             <div>
               <CardTitle className="text-lg">Trends</CardTitle>
@@ -378,7 +390,7 @@ export default function HealthPage() {
               </TabsList>
             </Tabs>
           </CardHeader>
-          <CardContent className="grid gap-6 md:grid-cols-2">
+          <CardContent className="grid min-w-0 gap-6 md:grid-cols-2">
             {isLoading ? (
               <>
                 <Skeleton className="h-48 w-full" />
@@ -417,7 +429,7 @@ export default function HealthPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="text-lg">Recent logs</CardTitle>
           </CardHeader>
@@ -436,7 +448,7 @@ export default function HealthPage() {
                   <li key={log._id} className={cn('flex items-start justify-between gap-2 rounded-md bg-muted p-3', log.date === date && 'ring-2 ring-primary')}>
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setDate(log.date)} aria-label={`Edit log for ${format(parseISO(log.date), 'PPP')}`}>
                       <p className="text-sm font-medium">{format(parseISO(log.date), 'EEE, MMM d')}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="break-words text-xs text-muted-foreground">
                         {[
                           log.sleepHours !== undefined && `${log.sleepHours}h sleep`,
                           log.steps !== undefined && `${log.steps.toLocaleString()} steps`,
@@ -450,7 +462,7 @@ export default function HealthPage() {
                       </p>
                       {log.notes && <p className="mt-1 truncate text-xs text-muted-foreground">{log.notes}</p>}
                     </button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Delete log for ${format(parseISO(log.date), 'PPP')}`} onClick={() => handleDelete(log.date)}>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={`Delete log for ${format(parseISO(log.date), 'PPP')}`} onClick={() => handleDelete(log.date)}>
                       <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
                     </Button>
                   </li>

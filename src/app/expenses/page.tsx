@@ -10,9 +10,9 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
-import { format, parseISO, startOfMonth } from 'date-fns';
+import { addMonths, format, parseISO } from 'date-fns';
 import { Label } from '@/components/ui/label';
-import { PiggyBank, Loader2, TrendingUp, TrendingDown, Save, PlusCircle, Trash2, Plane, Shirt, UtensilsCrossed, ShoppingBag, Bolt, HeartPulse, Ticket, MoreHorizontal, Salad, Users } from 'lucide-react';
+import { PiggyBank, Loader2, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Save, PlusCircle, Trash2, Plane, Shirt, UtensilsCrossed, ShoppingBag, Bolt, HeartPulse, Ticket, MoreHorizontal, Salad, Users } from 'lucide-react';
 import { usePreferences } from '@/hooks/use-preferences';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch, ApiError } from '@/lib/api-client';
@@ -54,11 +54,15 @@ export default function ExpensesPage() {
   const [monthlyBudget, setMonthlyBudget] = useState(5000000);
   const [isLoading, setIsLoading] = useState(true);
   const [budgetInput, setBudgetInput] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [month, setMonth] = useState(() => format(new Date(), 'yyyy-MM'));
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     setIsLoading(true);
+    setLoadError('');
 
     Promise.all([
         apiFetch<ApiTransaction[]>('/expenses/transactions'),
@@ -70,33 +74,38 @@ export default function ExpensesPage() {
         setBudgetInput((budgetDoc.amountCents / 100).toFixed(2));
     }).catch((err) => {
         if (cancelled) return;
-        toast({ variant: 'destructive', title: 'Error', description: err instanceof ApiError ? err.message : 'Failed to load financial data.' });
+        setLoadError(err instanceof ApiError && err.message ? err.message : 'Could not load your expenses. Check your connection and try again.');
     }).finally(() => {
         if (!cancelled) setIsLoading(false);
     });
 
     return () => { cancelled = true; };
-  }, [user, toast]);
+  }, [user, reloadKey]);
 
-  const { totalIncome, totalExpenses, remainingBudget, budgetProgress, monthlyExpenses } = useMemo(() => {
-    const income = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
-    const expenses = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
-    const startOfCurrentMonth = startOfMonth(new Date());
-    const currentMonthExpenses = transactions.filter(t => t.type === 'expense' && parseISO(t.date) >= startOfCurrentMonth).reduce((sum, t) => sum + t.amount, 0);
-    const remaining = monthlyBudget - currentMonthExpenses;
-    const progress = monthlyBudget > 0 ? Math.max(0, Math.min(100, (currentMonthExpenses / monthlyBudget) * 100)) : 0;
-    return { totalIncome: income, totalExpenses: expenses, remainingBudget: remaining, budgetProgress: progress, monthlyExpenses: currentMonthExpenses };
-  }, [transactions, monthlyBudget]);
+  const monthStart = useMemo(() => parseISO(`${month}-01`), [month]);
+  const isCurrentMonth = month === format(new Date(), 'yyyy-MM');
+
+  const monthTxns = useMemo(() => transactions.filter(t => t.date.slice(0, 7) === month), [transactions, month]);
+
+  const { totalIncome, totalExpenses, remainingBudget, budgetProgress } = useMemo(() => {
+    const income = monthTxns.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+    const expenses = monthTxns.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
+    const progress = monthlyBudget > 0 ? Math.max(0, Math.min(100, (expenses / monthlyBudget) * 100)) : 0;
+    return { totalIncome: income, totalExpenses: expenses, remainingBudget: monthlyBudget - expenses, budgetProgress: progress };
+  }, [monthTxns, monthlyBudget]);
+  const monthlyExpenses = totalExpenses;
 
    const groupedTransactions = useMemo(() => {
-    return [...transactions].sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime())
+    return [...monthTxns].sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime())
       .reduce((acc, txn) => {
         const dateKey = format(parseISO(txn.date), 'yyyy-MM-dd');
         if (!acc[dateKey]) acc[dateKey] = [];
         acc[dateKey].push(txn);
         return acc;
       }, {} as Record<string, Transaction[]>);
-  }, [transactions]);
+  }, [monthTxns]);
+
+  const shiftMonth = (delta: number) => setMonth(format(addMonths(monthStart, delta), 'yyyy-MM'));
 
   const handleSetBudget = async () => {
     if (!user) return;
@@ -154,50 +163,61 @@ export default function ExpensesPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <AppLayout>
+        <h1 className="sr-only">Expenses</h1>
+        <div role="alert" className="mx-auto max-w-md space-y-3 rounded-lg border bg-muted/50 p-5 text-center">
+          <p className="font-medium">Couldn&apos;t load your expenses</p>
+          <p className="text-sm text-muted-foreground">{loadError}</p>
+          <Button variant="outline" className="h-10" onClick={() => setReloadKey(k => k + 1)}>Try again</Button>
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout>
       <h1 className="sr-only">Expenses</h1>
-      <div className="space-y-4 pb-24">
-        <div className="grid grid-cols-2 gap-4">
-            <StatCard symbol={symbol} title="Total Income" amount={totalIncome} icon={TrendingUp} variant="income" />
-            <StatCard symbol={symbol} title="Total Spent" amount={totalExpenses} icon={TrendingDown} variant="expense" />
-            <StatCard symbol={symbol} title="Monthly Budget" amount={monthlyBudget} icon={PiggyBank} />
-            <StatCard symbol={symbol} title="Remaining" amount={remainingBudget} variant={remainingBudget >= 0 ? 'income' : 'expense'} />
+      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-24">
+        <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1">
+                <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Previous month" onClick={() => shiftMonth(-1)}><ChevronLeft className="h-5 w-5" /></Button>
+                <h2 className="min-w-[8.5rem] text-center text-lg font-semibold" aria-live="polite">{format(monthStart, 'MMMM yyyy')}</h2>
+                <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Next month" disabled={isCurrentMonth} onClick={() => shiftMonth(1)}><ChevronRight className="h-5 w-5" /></Button>
+            </div>
+            <TransactionDialog onSave={handleAddTransaction}><Button className="h-10 shrink-0"><PlusCircle className="mr-2 h-4 w-4" />Add</Button></TransactionDialog>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <StatCard symbol={symbol} title="Income" amount={totalIncome} icon={TrendingUp} variant="income" />
+            <StatCard symbol={symbol} title="Spent" amount={totalExpenses} icon={TrendingDown} variant="expense" />
         </div>
 
         <Card>
-            <CardHeader className="p-3 sm:p-4"><CardTitle className="text-lg">Budget Progress</CardTitle><CardDescription>You've spent {formatCurrency(monthlyExpenses, symbol)} of your {formatCurrency(monthlyBudget, symbol)} budget.</CardDescription></CardHeader>
-            <CardContent className="pt-0 sm:pt-0 pb-2 px-3 sm:px-4"><Progress value={budgetProgress} /><p className="text-right text-sm text-muted-foreground mt-1">{budgetProgress.toFixed(0)}%</p></CardContent>
-            <CardFooter className="pt-0 sm:pt-0 p-3 sm:p-4">
-                 <div className="w-full space-y-2">
-                    <label htmlFor="monthly-budget-input" className="text-sm font-medium">Set Your Monthly Budget:</label>
-                    <div className="flex gap-2"><Input id="monthly-budget-input" type="number" placeholder="e.g., 50000.00" value={budgetInput} onChange={(e) => setBudgetInput(e.target.value)} /><Button onClick={handleSetBudget}><Save className="mr-2 h-4 w-4" />Set Budget</Button></div>
-                </div>
-            </CardFooter>
+            <CardHeader className="p-3 pb-2 sm:p-4 sm:pb-2"><CardTitle className="text-lg">Budget</CardTitle><CardDescription className="break-words">Spent {formatCurrency(monthlyExpenses, symbol)} of {formatCurrency(monthlyBudget, symbol)}. <span className={remainingBudget < 0 ? 'font-medium text-red-600' : 'font-medium'}>{remainingBudget < 0 ? 'Over by ' : 'Left: '}{formatCurrency(Math.abs(remainingBudget), symbol)}</span></CardDescription></CardHeader>
+            <CardContent className="px-3 pb-3 pt-0 sm:px-4"><Progress value={budgetProgress} aria-label="Budget used" /><p className="mt-1 text-right text-sm text-muted-foreground">{budgetProgress.toFixed(0)}% used</p></CardContent>
         </Card>
 
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between p-3 sm:p-4">
-                <CardTitle className="text-lg">Recent Transactions</CardTitle>
-                <TransactionDialog onSave={handleAddTransaction}><Button><PlusCircle className="mr-2 h-4 w-4" />Add</Button></TransactionDialog>
-            </CardHeader>
-            <CardContent className="pt-0 sm:pt-0 p-0 sm:p-2">
+            <CardHeader className="p-3 sm:p-4"><CardTitle className="text-lg">Transactions</CardTitle></CardHeader>
+            <CardContent className="p-0 pb-2 sm:p-2">
                  {Object.keys(groupedTransactions).length > 0 ? (
                     <div className="space-y-4">
                         {Object.entries(groupedTransactions).map(([date, txns]) => {
                             const dailyTotal = txns.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
                             return (
                                 <div key={date}>
-                                    <div className="flex justify-between items-center text-sm font-medium text-muted-foreground px-2 py-1.5 border-b bg-muted/50 rounded-t-md"><span>{format(parseISO(date), 'dd MMM, EEEE')}</span><span>Expenses: {formatCurrency(dailyTotal, symbol)}</span></div>
-                                    <ul className="divide-y border-x border-b rounded-b-md">
+                                    <div className="flex items-center justify-between gap-2 rounded-t-md border-b bg-muted/50 px-3 py-1.5 text-sm font-medium text-muted-foreground"><span>{format(parseISO(date), 'dd MMM, EEEE')}</span>{dailyTotal > 0 && <span className="shrink-0">Spent {formatCurrency(dailyTotal, symbol)}</span>}</div>
+                                    <ul className="divide-y rounded-b-md border-x border-b">
                                         {txns.map((txn) => {
                                             const { icon: Icon, color } = categoryDetails[txn.category] || categoryDetails['Other'];
                                             return (
-                                                <li key={txn.id} className="flex items-center justify-between p-2 hover:bg-muted/50">
-                                                    <div className="flex items-center gap-3"><div className={`w-9 h-9 rounded-full flex items-center justify-center ${color}`}><Icon className="h-4 w-4" /></div><p className="font-semibold">{txn.description}</p></div>
-                                                    <div className="flex items-center gap-1">
-                                                        <span className={`font-bold text-base ${txn.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>{formatCurrency(Math.abs(txn.amount), symbol)}</span>
-                                                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteTransaction(txn.id)}><Trash2 className="h-4 w-4" /></Button>
+                                                <li key={txn.id} className="flex items-center justify-between gap-2 p-2 hover:bg-muted/50">
+                                                    <div className="flex min-w-0 items-center gap-3"><div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${color}`}><Icon className="h-4 w-4" /></div><div className="min-w-0"><p className="break-words font-semibold leading-tight">{txn.description}</p><p className="text-xs text-muted-foreground">{txn.category}</p></div></div>
+                                                    <div className="flex shrink-0 items-center gap-1">
+                                                        <span className={`text-base font-bold ${txn.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>{txn.type === 'income' ? '+' : '-'}{formatCurrency(Math.abs(txn.amount), symbol)}</span>
+                                                        <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive" aria-label={`Delete ${txn.description}`} onClick={() => handleDeleteTransaction(txn.id)}><Trash2 className="h-4 w-4" /></Button>
                                                     </div>
                                                 </li>
                                             );
@@ -207,7 +227,15 @@ export default function ExpensesPage() {
                             );
                         })}
                     </div>
-                ) : ( <div className="text-center text-muted-foreground h-24 flex items-center justify-center">No transactions yet.</div> )}
+                ) : ( <div className="flex h-24 items-center justify-center px-4 text-center text-muted-foreground">{transactions.length === 0 ? 'No transactions yet. Tap Add to log your first one.' : 'Nothing logged in this month.'}</div> )}
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader className="p-3 pb-2 sm:p-4 sm:pb-2"><CardTitle className="text-base">Monthly budget</CardTitle></CardHeader>
+            <CardContent className="px-3 pb-3 sm:px-4 sm:pb-4">
+                <label htmlFor="monthly-budget-input" className="sr-only">Monthly budget</label>
+                <div className="flex gap-2"><Input id="monthly-budget-input" className="min-w-0" type="number" inputMode="decimal" placeholder="e.g., 50000.00" value={budgetInput} onChange={(e) => setBudgetInput(e.target.value)} /><Button className="shrink-0" onClick={handleSetBudget}><Save className="mr-2 h-4 w-4" />Save</Button></div>
             </CardContent>
         </Card>
       </div>
@@ -249,29 +277,29 @@ function TransactionDialog({ children, onSave }: { children: React.ReactNode, on
     return (
         <Dialog open={isOpen} onOpenChange={(o) => { setIsOpen(o); if (!o) setError(''); }}>
             <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="p-4">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto p-4">
                 <DialogHeader><DialogTitle>Add New Transaction</DialogTitle><DialogDescription>Enter transaction details. Click save when done.</DialogDescription></DialogHeader>
                 <div className="space-y-3 py-4">
-                    <div className="space-y-2"><Label htmlFor="date">Date</Label><Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
+                    <div className="space-y-2"><Label htmlFor="date">Date</Label><Input id="date" type="date" className="w-full min-w-0" value={date} onChange={e => setDate(e.target.value)} /></div>
                      <div className="space-y-2"><Label htmlFor="description">Description</Label><Input id="description" maxLength={300} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g., Morning Coffee" /></div>
                      <div className="space-y-2"><Label htmlFor="amount">Amount</Label><Input id="amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g., 150.00" /></div>
                      <div className="space-y-2">
                         <Label htmlFor="category">Category</Label>
                         <Select value={category} onValueChange={setCategory}>
-                            <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
+                            <SelectTrigger id="category"><SelectValue placeholder="Select a category" /></SelectTrigger>
                             <SelectContent>{TRANSACTION_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="type">Type</Label>
                          <Select value={type} onValueChange={(value) => { setType(value as 'income' | 'expense'); if (value === 'income' && category === 'Food') setCategory('Income'); else if (value === 'expense' && category === 'Income') setCategory('Food'); }}>
-                            <SelectTrigger><SelectValue placeholder="Select a type" /></SelectTrigger>
+                            <SelectTrigger id="type"><SelectValue placeholder="Select a type" /></SelectTrigger>
                             <SelectContent><SelectItem value="expense">Expense</SelectItem><SelectItem value="income">Income</SelectItem></SelectContent>
                         </Select>
                     </div>
                 </div>
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-                <DialogFooter><Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button><Button onClick={handleSave}>Save Transaction</Button></DialogFooter>
+                <DialogFooter className="gap-2"><Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button><Button onClick={handleSave}>Save</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     )

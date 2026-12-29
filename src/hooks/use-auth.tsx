@@ -98,6 +98,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     (async () => {
       const token = await api.refreshSession();
       let restored = false;
+      let userFetchUnreachable = false;
       if (token) {
         try {
           const appUser = await loadCurrentUser();
@@ -105,6 +106,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           restored = true;
         } catch (error) {
           console.error('Failed to restore session:', error);
+          // The token refreshed but the profile call could not connect: the session is fine, the network is not.
+          userFetchUnreachable = error instanceof TypeError;
         }
       }
       // Native + offline (or server unreachable): a stored refresh token survives anything but a real 401, so keep
@@ -117,7 +120,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       }
       // Browser/PWA: the server could not be reached (offline, 5xx), so the session is unknown rather than rejected.
-      if (!restored && !isNative() && api.refreshWasUnreachable()) {
+      if (!restored && !isNative() && (api.refreshWasUnreachable() || userFetchUnreachable)) {
         const cached = getWebLastUser();
         if (cached && !cancelled) {
           setUser(cached);

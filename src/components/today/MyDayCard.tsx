@@ -121,7 +121,7 @@ export function MyDayCard({ date, onChanged }: MyDayCardProps) {
                     aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.title}`}
                     onClick={() => toggle(item)}
                     className={cn(
-                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 before:absolute before:-inset-2.5 before:content-[''] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       item.done ? 'animate-pop border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary',
                     )}
                   >
@@ -142,7 +142,7 @@ export function MyDayCard({ date, onChanged }: MyDayCardProps) {
                     type="button"
                     aria-label={`Delete ${item.title}`}
                     onClick={() => remove(item)}
-                    className="shrink-0 rounded-full p-1 text-muted-foreground opacity-100 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100"
+                    className="-m-1 shrink-0 rounded-full p-2.5 text-muted-foreground opacity-100 transition-opacity [@media(hover:none)]:opacity-100 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>

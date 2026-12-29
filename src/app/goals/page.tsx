@@ -244,7 +244,7 @@ function GoalCard({
               const id = `${goal._id}-m-${i}`;
               return (
                 <li key={i} className="flex items-start gap-2">
-                  <Checkbox id={id} checked={m.done} onCheckedChange={() => onToggleMilestone(goal, i)} className="mt-0.5" />
+                  <Checkbox id={id} checked={m.done} onCheckedChange={() => onToggleMilestone(goal, i)} className="mt-1" />
                   <label htmlFor={id} className={cn('min-w-0 flex-1 cursor-pointer text-sm break-words', m.done && 'line-through text-muted-foreground')}>
                     {m.text}
                   </label>
@@ -256,20 +256,20 @@ function GoalCard({
       </CardContent>
       <CardFooter className="flex flex-wrap gap-2">
         {goal.status === 'done' ? (
-          <Button size="sm" variant="outline" onClick={() => onStatus(goal, 'active')}>
+          <Button size="sm" variant="outline" className="h-10" onClick={() => onStatus(goal, 'active')}>
             <Play className="mr-1 h-4 w-4" /> Reopen
           </Button>
         ) : (
           <>
-            <Button size="sm" onClick={() => onStatus(goal, 'done')}>
+            <Button size="sm" className="h-10" onClick={() => onStatus(goal, 'done')}>
               <CheckCircle2 className="mr-1 h-4 w-4" /> Done
             </Button>
             {goal.status === 'paused' ? (
-              <Button size="sm" variant="outline" onClick={() => onStatus(goal, 'active')}>
+              <Button size="sm" variant="outline" className="h-10" onClick={() => onStatus(goal, 'active')}>
                 <Play className="mr-1 h-4 w-4" /> Resume
               </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => onStatus(goal, 'paused')}>
+              <Button size="sm" variant="outline" className="h-10" onClick={() => onStatus(goal, 'paused')}>
                 <Pause className="mr-1 h-4 w-4" /> Pause
               </Button>
             )}
@@ -400,7 +400,7 @@ export default function GoalsPage() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as 'all' | Status)}>
-            <TabsList>
+            <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="active">Active</TabsTrigger>
               <TabsTrigger value="paused">Paused</TabsTrigger>
               <TabsTrigger value="done">Done</TabsTrigger>
@@ -432,7 +432,7 @@ export default function GoalsPage() {
           <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
             <Target className="h-10 w-10" />
             <p>{goals.length === 0 ? 'No goals yet.' : 'No goals match these filters.'}</p>
-            {goals.length === 0 && <p className="text-sm">Click "New goal" to set your first one.</p>}
+            {goals.length === 0 && <p className="text-sm">Tap &quot;New goal&quot; to set your first one.</p>}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -158,7 +158,7 @@ export default function LoginPage() {
                       <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
                             <Label htmlFor="signin-password">Password</Label>
-                            <Button variant="link" type="button" onClick={() => { setIsResetDialogOpen(true); setResetEmail(signInEmail); }} className="h-auto p-0 text-xs">Forgot Password?</Button>
+                            <Button variant="link" type="button" onClick={() => { setIsResetDialogOpen(true); setResetEmail(signInEmail); }} className="-my-2 h-10 px-1 text-sm">Forgot password?</Button>
                           </div>
                           <Input id="signin-password" type="password" placeholder="••••••••" value={signInPassword} onChange={(e) => setSignInPassword(e.target.value)} disabled={uiLoading} autoComplete="current-password" />
                       </div>

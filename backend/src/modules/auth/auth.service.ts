@@ -12,6 +12,7 @@ import { RefreshSession, RefreshSessionDocument } from './schemas/refresh-sessio
 import { UsersService } from '../users/users.service';
 
 const PASSWORD_RESET_EXPIRY_MS = 30 * 60 * 1000; // 30 minutes
+const REFRESH_GRACE_MS = 30 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -45,10 +46,19 @@ export class AuthService {
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string; email?: string }>(refreshToken, { secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET') });
       const tokenHash = this.hash(refreshToken);
-      const session = await this.sessions.findOne({ userId: payload.sub, tokenHash, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } }).exec();
-      if (!session) throw new UnauthorizedException('Invalid refresh token');
-      session.revokedAt = new Date();
-      await session.save();
+      const now = new Date();
+      // Atomic claim: two concurrent refreshes with the same token cannot both succeed.
+      const session = await this.sessions
+        .findOneAndUpdate({ userId: payload.sub, tokenHash, revokedAt: { $exists: false }, expiresAt: { $gt: now } }, { revokedAt: now, rotatedAt: now })
+        .exec();
+      if (!session) {
+        // Grace window: the client may have lost the response to a rotation (flaky mobile network, server waking up) or
+        // fired two refreshes at once. Accept a token that was rotated moments ago instead of signing the user out.
+        const recent = await this.sessions
+          .findOne({ userId: payload.sub, tokenHash, rotatedAt: { $gt: new Date(now.getTime() - REFRESH_GRACE_MS) }, expiresAt: { $gt: now } })
+          .exec();
+        if (!recent) throw new UnauthorizedException('Invalid refresh token');
+      }
       return this.issueTokens(payload.sub, payload.email);
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
@@ -56,7 +66,7 @@ export class AuthService {
   }
 
   async logout(refreshToken?: string) {
-    if (refreshToken) await this.sessions.updateOne({ tokenHash: this.hash(refreshToken) }, { revokedAt: new Date() }).exec();
+    if (refreshToken) await this.sessions.updateOne({ tokenHash: this.hash(refreshToken) }, { revokedAt: new Date(), $unset: { rotatedAt: 1 } }).exec();
     return { success: true };
   }
 
@@ -105,14 +115,14 @@ export class AuthService {
 
     await this.users.updatePasswordHash(resetToken.userId.toString(), await bcrypt.hash(newPassword, 12));
     // Invalidate all existing sessions so a leaked-then-reset password can't be ridden on an old session.
-    await this.sessions.updateMany({ userId: resetToken.userId }, { revokedAt: new Date() }).exec();
+    await this.sessions.updateMany({ userId: resetToken.userId }, { revokedAt: new Date(), $unset: { rotatedAt: 1 } }).exec();
     return { success: true };
   }
 
   private async issueTokens(userId: string, email?: string) {
     const payload = { sub: userId, email };
     const accessToken = await this.jwt.signAsync(payload, { secret: this.config.getOrThrow<string>('JWT_SECRET'), expiresIn: this.config.get<string>('JWT_ACCESS_EXPIRES_IN', '15m') as any });
-    const refreshToken = await this.jwt.signAsync(payload, { secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'), expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '30d') as any });
+    const refreshToken = await this.jwt.signAsync(payload, { jwtid: randomBytes(8).toString('hex'), secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'), expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '30d') as any });
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     await this.sessions.create({ userId, tokenHash: this.hash(refreshToken), expiresAt });
     return { accessToken, refreshToken };

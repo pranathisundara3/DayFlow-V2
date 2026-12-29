@@ -17,6 +17,10 @@ export class RefreshSession {
   @Prop()
   revokedAt?: Date;
 
+  /** Set when the token was exchanged for a new one; allows a short grace window if the response was lost. */
+  @Prop()
+  rotatedAt?: Date;
+
   @Prop()
   userAgent?: string;
 

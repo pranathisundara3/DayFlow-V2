@@ -24,7 +24,8 @@ export default function StudyPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(TAB_KEY);
-      if (saved && (TABS as readonly string[]).includes(saved)) setTab(saved as TabId);
+      // Never reopen on the AI tab: it depends on the server and always starts on a fresh Overview.
+      if (saved && saved !== 'ai' && (TABS as readonly string[]).includes(saved)) setTab(saved as TabId);
     } catch {
       // Storage can be blocked; the default tab is fine.
     }
@@ -50,17 +51,18 @@ export default function StudyPage() {
         </header>
 
         <Tabs value={tab} onValueChange={changeTab} className="space-y-5">
-          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-full bg-muted/70 p-1 sm:w-auto">
-            <TabsTrigger value="overview" className="gap-2 rounded-full">
+          <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsList className="h-auto w-max min-w-0 justify-start gap-1 rounded-full bg-muted/70 p-1">
+            <TabsTrigger value="overview" className="min-h-10 shrink-0 gap-2 rounded-full px-3.5">
               <BarChart3 className="h-4 w-4" /> Overview
             </TabsTrigger>
-            <TabsTrigger value="sessions" className="gap-2 rounded-full">
+            <TabsTrigger value="sessions" className="min-h-10 shrink-0 gap-2 rounded-full px-3.5">
               <Timer className="h-4 w-4" /> Sessions
             </TabsTrigger>
-            <TabsTrigger value="subjects" className="gap-2 rounded-full">
+            <TabsTrigger value="subjects" className="min-h-10 shrink-0 gap-2 rounded-full px-3.5">
               <BookOpen className="h-4 w-4" /> Subjects
             </TabsTrigger>
-            <TabsTrigger value="revision" className="gap-2 rounded-full">
+            <TabsTrigger value="revision" className="min-h-10 shrink-0 gap-2 rounded-full px-3.5">
               <Brain className="h-4 w-4" /> Revision
               {dueCount > 0 && (
                 <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground" aria-label={`${dueCount} due`}>
@@ -68,10 +70,11 @@ export default function StudyPage() {
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="ai" className="gap-2 rounded-full">
+            <TabsTrigger value="ai" className="min-h-10 shrink-0 gap-2 rounded-full px-3.5">
               <Sparkles className="h-4 w-4" /> AI
             </TabsTrigger>
           </TabsList>
+          </div>
 
           <TabsContent value="overview" className="mt-0">
             <OverviewTab data={data} onGoTo={(t) => changeTab(t)} />

@@ -224,18 +224,19 @@ export default function ProfilePage() {
                                 <AvatarImage src={photoURL || undefined} alt="User Avatar" />
                                 <AvatarFallback>{username ? username.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
                             </Avatar>
-                            <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading} variant="secondary" size="icon" className="absolute bottom-0 right-0 h-7 w-7 rounded-full">
+                            <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading} variant="secondary" size="icon" aria-label="Change profile picture" className="absolute -bottom-1 -right-1 h-9 w-9 rounded-full border shadow-sm">
                                 {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Edit className="h-4 w-4" />}
                             </Button>
                             <Input 
                                 type="file" 
                                 ref={fileInputRef} 
                                 onChange={handleImageUpload}
-                                hidden 
+                                className="hidden"
+                                aria-label="Upload profile picture"
                                 accept="image/png, image/jpeg" 
                             />
                         </div>
-                        <p className="text-sm text-muted-foreground">Click the edit icon on your avatar to upload a new image.<br/>(Max 1MB)</p>
+                        <p className="text-sm text-muted-foreground">Tap the pencil on your picture to upload a new one (PNG or JPG, max 1MB).</p>
                     </div>
                 </div>
                 <div className="space-y-2">

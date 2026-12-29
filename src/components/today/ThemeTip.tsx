@@ -46,11 +46,9 @@ export function ThemeTip() {
         </span>
         <div className="min-w-0 space-y-2">
           <p className="font-headline font-semibold">Make DayFlow yours</p>
-          <ol className="list-decimal space-y-0.5 pl-4 text-sm text-muted-foreground">
-            <li>Tap your profile picture (top right).</li>
-            <li>Choose <span className="font-medium text-foreground">Settings</span>.</li>
-            <li>Pick a colour theme, or switch to dark mode.</li>
-          </ol>
+          <p className="text-sm text-muted-foreground">
+            Tap your profile picture (top right), choose <span className="font-medium text-foreground">Settings</span>, then pick a colour theme or dark mode.
+          </p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Button asChild size="sm" onClick={dismiss}>
               <Link href="/settings">Change theme now</Link>

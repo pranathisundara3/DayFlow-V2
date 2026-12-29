@@ -93,7 +93,7 @@ export function GoalsCard() {
       title="Goals"
       icon={<Target className="h-4 w-4" />}
       action={
-        <Link href="/goals" className="text-xs text-muted-foreground transition-colors hover:text-primary">
+        <Link href="/goals" className="-m-2 p-2 text-xs text-muted-foreground transition-colors hover:text-primary">
           See all
         </Link>
       }

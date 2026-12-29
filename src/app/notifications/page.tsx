@@ -45,8 +45,8 @@ function NotificationCard({ notification, onToggleRead, onDelete }: {
                     <div className="min-w-0"><CardTitle className="break-words text-base">{notification.title}</CardTitle><CardDescription>{format(parseISO(notification.date), 'PPP')}</CardDescription></div>
                 </div>
                 <div className="flex items-center flex-shrink-0">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onToggleRead(notification.id)}>{notification.read ? <Mail className="h-4 w-4 text-muted-foreground" /> : <Check className="h-4 w-4 text-primary" />}<span className="sr-only">Mark as {notification.read ? 'unread' : 'read'}</span></Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => onDelete(notification.id)}><Trash2 className="h-4 w-4" /><span className="sr-only">Delete reminder</span></Button>
+                    <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => onToggleRead(notification.id)}>{notification.read ? <Mail className="h-4 w-4 text-muted-foreground" /> : <Check className="h-4 w-4 text-primary" />}<span className="sr-only">Mark as {notification.read ? 'unread' : 'read'}</span></Button>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive" onClick={() => onDelete(notification.id)}><Trash2 className="h-4 w-4" /><span className="sr-only">Delete reminder</span></Button>
                 </div>
             </CardHeader>
             <CardContent className="p-4 pt-0 pl-14"><p className="break-words text-sm text-foreground/80">{notification.message}</p></CardContent>
@@ -142,12 +142,15 @@ export default function NotificationsPage() {
   return (
     <AppLayout>
       <div className="space-y-4">
-        <header className="flex items-center justify-between">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div><h1 className="text-2xl font-bold font-headline">Notifications</h1><p className="text-muted-foreground">Your reminders and alerts.</p></div>
-          <Button onClick={markAllAsRead} variant="outline" size="sm"><Check className="mr-2 h-4 w-4" />Mark all as read</Button>
+          {notifications.some((n) => !n.read) && (
+            <Button onClick={markAllAsRead} variant="outline" className="h-10"><Check className="mr-2 h-4 w-4" />Mark all as read</Button>
+          )}
         </header>
         
         <div className="space-y-6">
+            {notifications.length > 0 && (
             <section>
                 <h2 className="text-lg font-semibold font-headline mb-2">Today's Reminders</h2>
                 <div className="space-y-4">
@@ -156,6 +159,7 @@ export default function NotificationsPage() {
                     ) : ( <Card className="text-center py-8 text-muted-foreground border-dashed"><p>You have no reminders for today.</p></Card> )}
                 </div>
             </section>
+            )}
             
             {future.length > 0 && (
                 <section>

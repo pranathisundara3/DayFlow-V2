@@ -40,7 +40,7 @@ export function CapturePanel() {
   const voice = useVoiceInput(engines, (t, src) => { append(t); setNote(src === 'native' ? 'Transcribed on-device.' : 'Transcribed by the browser speech service (usually online).'); });
   const listening = voice.state === 'listening';
   const sttOk = !!engines?.stt;
-  const ocrHint = engines?.nativeBridge ? 'On-device OCR is not installed yet.' : 'Needs the DayFlow app (on-device OCR)';
+  const ocrHint = engines?.nativeBridge ? 'Photo reading isn\'t downloaded yet (optional).' : 'Photo reading needs the DayFlow app (optional).';
 
   const onUnderstand = async () => {
     if (!engines || !text.trim()) return;
@@ -123,7 +123,7 @@ export function CapturePanel() {
               ))}
             </div>
             <span className="text-xs text-muted-foreground">{engines?.stt?.source === 'browser' ? 'Listening via browser…' : 'Recording (max 60 s)…'}</span>
-            <button type="button" onClick={voice.cancel} className="ml-auto text-xs text-muted-foreground underline">Cancel</button>
+            <button type="button" onClick={voice.cancel} className="ml-auto min-h-10 px-2 text-xs text-muted-foreground underline">Cancel</button>
           </div>
         )}
         {voice.state === 'transcribing' && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Transcribing on-device…</p>}
@@ -155,7 +155,7 @@ export function CapturePanel() {
           {!loading && !engines?.ocr && <span className="text-xs text-muted-foreground">{ocrHint}</span>}
 
           <div className="ml-auto flex gap-2">
-            {text && <Button variant="ghost" size="sm" onClick={() => { setText(''); setItems(null); setNote(null); }}><X className="mr-1 h-4 w-4" />Clear</Button>}
+            {text && <Button variant="ghost" className="h-10" onClick={() => { setText(''); setItems(null); setNote(null); }}><X className="mr-1 h-4 w-4" />Clear</Button>}
             <Button onClick={onUnderstand} disabled={!text.trim() || !engines || working !== null || listening}>
               {working === 'understand' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}Understand
             </Button>
@@ -174,7 +174,7 @@ export function CapturePanel() {
             <>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold">{items.length} suggestion{items.length === 1 ? '' : 's'}</h2>
-                {addable > 1 && <Button size="sm" onClick={addAll}>Add all ({addable})</Button>}
+                {addable > 1 && <Button className="h-10" onClick={addAll}>Add all ({addable})</Button>}
               </div>
               {items.map((it, i) => (
                 <ProposalCard

@@ -192,7 +192,7 @@ export default function JournalPage() {
                     value={date}
                     max={todayStr()}
                     onChange={(e) => e.target.value && e.target.value <= todayStr() && selectDay(e.target.value)}
-                    className="h-8 w-auto"
+                    className="h-10 w-auto"
                   />
                 </div>
                 <Button variant="outline" size="icon" aria-label="Next day" onClick={() => shiftDay(1)} disabled={date >= todayStr()}>
@@ -200,7 +200,7 @@ export default function JournalPage() {
                 </Button>
               </div>
 
-              {!isLoading && (
+              {!isLoading && dayEntries.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={`Entries on ${date}`}>
                   {dayEntries.map((e, i) => (
                     <button
@@ -210,7 +210,7 @@ export default function JournalPage() {
                       aria-selected={selected === e._id}
                       onClick={() => setSelected(e._id)}
                       className={cn(
-                        'rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'min-h-10 rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         selected === e._id ? 'border-primary bg-primary text-primary-foreground' : 'bg-muted hover:bg-accent',
                       )}
                     >
@@ -222,7 +222,7 @@ export default function JournalPage() {
                     type="button"
                     size="sm"
                     variant={selected === 'new' ? 'default' : 'outline'}
-                    className="h-7 rounded-full px-3 text-xs"
+                    className="h-10 rounded-full px-3 text-xs"
                     onClick={() => setSelected('new')}
                   >
                     <Plus className="mr-1 h-3.5 w-3.5" />
@@ -289,7 +289,7 @@ export default function JournalPage() {
                   </fieldset>
 
                   <div className="flex flex-wrap justify-between gap-2">
-                    <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={handleDelete} disabled={selected === 'new' || isSaving}>
+                    <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => { if (window.confirm('Delete this entry? This cannot be undone.')) void handleDelete(); }} disabled={selected === 'new' || isSaving}>
                       <Trash2 className="mr-2 h-4 w-4" />
                       Delete
                     </Button>

@@ -143,6 +143,17 @@ function dispatch(action: Action) {
 type Toast = Omit<ToasterToast, "id">
 
 function toast({ ...props }: Toast) {
+  // The same message that is already on screen is not shown twice (e.g. several requests failing at once).
+  const duplicate = memoryState.toasts.find(
+    (t) => t.open && t.title === props.title && t.description === props.description,
+  )
+  if (duplicate) {
+    return {
+      id: duplicate.id,
+      dismiss: () => dispatch({ type: "DISMISS_TOAST", toastId: duplicate.id }),
+      update: (next: ToasterToast) => dispatch({ type: "UPDATE_TOAST", toast: { ...next, id: duplicate.id } }),
+    }
+  }
   const id = genId()
 
   const update = (props: ToasterToast) =>
@@ -155,6 +166,8 @@ function toast({ ...props }: Toast) {
   dispatch({
     type: "ADD_TOAST",
     toast: {
+      // Short-lived by default so a toast never sits over the header for long.
+      duration: props.variant === "destructive" ? 6000 : 3500,
       ...props,
       id,
       open: true,

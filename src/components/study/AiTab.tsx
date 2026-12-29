@@ -392,7 +392,7 @@ export function AiTab({ data }: { data: StudyData }) {
                 <label htmlFor="ai-notes" className="text-xs font-medium text-muted-foreground">
                   Notes {mode === 'summarize' ? '(required)' : '(optional)'}
                 </label>
-                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => fileRef.current?.click()}>
+                <Button type="button" variant="ghost" size="sm" className="h-10 px-3 text-xs" onClick={() => fileRef.current?.click()}>
                   <Upload className="mr-1.5 h-3.5 w-3.5" />Upload notes
                 </Button>
                 <input ref={fileRef} type="file" accept=".txt,.md,text/plain,text/markdown" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -443,17 +443,17 @@ export function AiTab({ data }: { data: StudyData }) {
           ) : error ? (
             <div className="space-y-3" role="alert">
               <div className="flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" /><p>{error}</p></div>
-              <Button variant="outline" size="sm" onClick={() => void run()} disabled={!!missing}><RefreshCw className="mr-2 h-3.5 w-3.5" />Try again</Button>
+              <Button variant="outline" className="h-10" onClick={() => void run()} disabled={!!missing}><RefreshCw className="mr-2 h-3.5 w-3.5" />Try again</Button>
             </div>
           ) : result ? (
             <div className="space-y-3 animate-fade-up motion-reduce:animate-none">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
                 <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">{modeInfo.label}{result.topic ? ` · ${result.topic}` : ''}</p>
                 <div className="flex gap-1.5">
-                  <Button variant="ghost" size="sm" className="h-8" onClick={() => void copy(result.output)}>
+                  <Button variant="ghost" size="sm" className="h-10" onClick={() => void copy(result.output)}>
                     {copied ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}{copied ? 'Copied' : 'Copy'}
                   </Button>
-                  <Button variant="ghost" size="sm" className="h-8" onClick={() => void run()} disabled={!!missing}>
+                  <Button variant="ghost" size="sm" className="h-10" onClick={() => void run()} disabled={!!missing}>
                     <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Regenerate
                   </Button>
                 </div>

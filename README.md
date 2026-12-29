@@ -1,18 +1,49 @@
+<div align="center">
+
 # DayFlow
 
-**DayFlow** is a personal life-management app — tasks, expenses, habits, notes, a daily planner, notifications, and a password manager, all in one place.
+**One calm place for your whole day** — tasks, habits, money, notes, journal, goals, health, study and an AI that answers questions from your own notes.
 
-It's a full-stack project: a **Next.js** frontend and a separate **NestJS + MongoDB** backend that the frontend talks to over a REST API. The backend was built from scratch to replace an earlier Firebase-based version of this app (Firebase Auth, Firestore, Firebase Storage) — see [Migration notes](#migration-notes-from-firebase) below.
+[**Open the web app**](https://day-flow-v2.vercel.app) · [Android app](#install-the-android-app) · [Architecture](#architecture) · [Deploy it yourself](docs/DEPLOY.md)
+
+![Next.js](https://img.shields.io/badge/Next.js_16-000?logo=nextdotjs) ![NestJS](https://img.shields.io/badge/NestJS_11-E0234E?logo=nestjs&logoColor=fff) ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=fff) ![Tauri](https://img.shields.io/badge/Tauri_2-24C8D8?logo=tauri&logoColor=fff) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=fff)
+
+</div>
+
+## What is DayFlow?
+
+DayFlow is a personal life-management app that runs as a **website (installable on iPhone and Android as a PWA)** and as a **native Android app** built with Tauri. It is a full-stack project: a **Next.js** frontend and a separate **NestJS + MongoDB** backend that talks to it over a REST API. The backend was built from scratch to replace an earlier Firebase-based version — see [Migration notes](#migration-notes-from-firebase).
+
+### Highlights
+
+- **Ask my notes (RAG):** ask a question in plain English and get an answer that cites the notes, journal entries and goals it came from. Notes are split into chunks, embedded (Gemini), stored and searched **on your device**; only the few best passages are sent to the model, which must answer from them or say it does not know.
+- **Offline-first:** the agenda is a local-first store that syncs; every other page reads from a cache and queues changes while you are offline.
+- **A calm Today page:** week strip, quick add in natural language ("dentist tue 4pm"), and cards for your day, goals, sleep, water, mood and money that you can hide.
+- **My year:** a month-by-month calendar of every day you logged something, with streaks, filters per activity and a per-day breakdown.
+- **Resilient AI:** Gemini, Groq and (optionally) Anthropic are tried in turn, so one provider's rate limit does not break the app.
+- **Nine colour themes** plus dark mode.
+- **Production-minded backend:** JWT access and refresh tokens with safe rotation, rate limiting, Helmet headers, body-size limits, per-user data isolation on every route and AES-256-GCM encryption for stored credentials.
+
+### Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/today-phone.png" width="220" alt="Today page on a phone" />
+  <img src="docs/screenshots/year-phone.png" width="220" alt="My year page on a phone" />
+  <img src="docs/screenshots/themes-phone.png" width="220" alt="Colour themes and dark mode" />
+</p>
 
 ## Table of Contents
 
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
+- [How "Ask my notes" works](#how-ask-my-notes-works)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Environment Variables](#environment-variables)
 - [API Overview](#api-overview)
+- [Install the Android app](#install-the-android-app)
+- [Deploying](#deploying)
 - [Documentation](#documentation)
 - [Known Limitations](#known-limitations)
 - [Migration Notes (from Firebase)](#migration-notes-from-firebase)
@@ -71,6 +102,28 @@ MongoDB Atlas
 ```
 
 The frontend and backend are two independent Node.js projects/processes, each with its own `package.json`. The frontend never talks to MongoDB directly — everything goes through the backend's REST API.
+
+## How "Ask my notes" works
+
+```
+ your notes, journal, study notes, goals
+            │  split into ~600-900 character chunks (100 overlap)
+            ▼
+   POST /api/rag/embed ──► Gemini embeddings (768-dim vectors)
+            │
+            ▼
+   vectors stored on the device (IndexedDB), re-embedded only when a note changes
+            │
+   question ─► embed ─► cosine similarity + keyword boost ─► best chunk per note
+            │
+            ▼
+   POST /api/rag/ask  (question + at most 8 short passages)
+            │  the model answers only from the passages and cites them as [1], [2]
+            ▼
+   answer + the sources it used      (offline or rate-limited: keyword matches, no AI answer)
+```
+
+The embedder and the vector store are small interfaces, so the embedding model can later be swapped for an on-device one without changing the rest of the pipeline.
 
 ## Project Structure
 
@@ -196,6 +249,22 @@ All backend routes are prefixed with `/api`. Every route except auth/health requ
 | Ask my notes | `/api/rag` | `POST /embed`, `POST /ask`, `GET /status` |
 | Push | `/api/push` | subscription management |
 | Jobs | `/api/jobs` | cron-triggered reminder/hydration push (secret-protected, not JWT) |
+
+## Install the Android app
+
+Download `DayFlow.apk` from the [latest release](https://github.com/pranathisundara3/DayFlow-V2/releases/latest) (when one is published), open it on an Android phone and allow "install from this source" when asked. The app talks to the hosted backend, so you can sign up, use a guest account, or sign in right away.
+
+iPhone and iPad users cannot install APK files. Open the web app in **Safari**, tap **Share → Add to Home Screen**, and DayFlow opens full-screen like an app.
+
+## Deploying
+
+| Part | Where | Notes |
+|---|---|---|
+| Backend | [Render](https://render.com) (Docker, free plan) | `render.yaml` and `backend/Dockerfile`; set the env vars listed above |
+| Database | MongoDB Atlas (free M0) | allow the host in Network Access |
+| Website | [Vercel](https://vercel.com) | set `NEXT_PUBLIC_BACKEND_URL=/api` and `BACKEND_ORIGIN=<your backend URL>`; the `/api` rewrite keeps login cookies first-party for iPhone |
+
+The free Render plan sleeps after about 15 minutes without traffic, so the first request can take up to a minute; a free uptime monitor calling `/api/health` every 5 minutes keeps it awake. Full steps are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## Native app (Android / Windows)
 

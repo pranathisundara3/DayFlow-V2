@@ -200,7 +200,7 @@ function GymTracker({
                     <Dumbbell className="h-4 w-4 text-primary" />
                     <span>Gym Tracker</span>
                 </h2>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onManagePlan}>
+                <Button variant="ghost" size="icon" className="h-10 w-10" onClick={onManagePlan}>
                     <Settings className="h-4 w-4" />
                 </Button>
             </header>
@@ -233,7 +233,7 @@ function GymTracker({
                     </CardContent>
                     {!todaysWorkoutInfo.isRestDay && (
                         <CardFooter className="p-2">
-                            <Button size="sm" className="w-full h-8" onClick={onToggleWorkoutCompletion} variant={isTodayCompleted ? 'secondary' : 'default'}>
+                            <Button size="sm" className="w-full h-10" onClick={onToggleWorkoutCompletion} variant={isTodayCompleted ? 'secondary' : 'default'}>
                                 <Check className="mr-2 h-4 w-4"/>
                                 {isTodayCompleted ? 'Workout Completed!' : "Mark Today's Workout as Done"}
                             </Button>
@@ -252,7 +252,7 @@ function GymTracker({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="p-2 pt-0">
-                        <Button size="sm" className="h-8" onClick={onOpenOverloadTracker}>
+                        <Button size="sm" className="h-10" onClick={onOpenOverloadTracker}>
                             <BarChart2 className="mr-2 h-4 w-4" />
                             Track Progress
                         </Button>
@@ -318,18 +318,18 @@ function ProteinTrackerCard({ intakes, onIntakesChange, target, onTargetChange }
             <CardContent className="space-y-2 p-2 pt-0">
                  <div>
                     <Label htmlFor="proteinTarget" className="text-xs">Daily Protein Target (g)</Label>
-                    <Input id="proteinTarget" type="number" value={target} onChange={e => onTargetChange(Number(e.target.value))} placeholder="e.g., 150" className="h-8 text-xs" />
+                    <Input id="proteinTarget" type="number" value={target} onChange={e => onTargetChange(Number(e.target.value))} placeholder="e.g., 150" className="h-10 text-sm" />
                 </div>
                 <Progress value={progress} />
                  <div className="flex gap-2">
-                    <Input type="number" placeholder="Log Protein (g)" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleLogProtein()} className="h-8 text-xs" />
-                    <Button onClick={handleLogProtein} size="sm" className="h-8"><PlusCircle className="h-4 w-4" /></Button>
+                    <Input type="number" placeholder="Log Protein (g)" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleLogProtein()} className="h-10 text-sm" />
+                    <Button onClick={handleLogProtein} size="sm" className="h-10"><PlusCircle className="h-4 w-4" /></Button>
                 </div>
                 <div className="max-h-24 overflow-y-auto space-y-1 pr-2">
                     {todaysIntakes.length > 0 ? [...todaysIntakes].reverse().map((intake: ProteinIntake) => (
                         <div key={intake.id} className="flex justify-between items-center text-xs bg-muted p-1.5 rounded-md">
                            <span>{intake.amount}g at {format(parseISO(intake.timestamp), 'h:mm a')}</span>
-                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDelete(intake.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                           <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => handleDelete(intake.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                         </div>
                     )) : <p className="text-xs text-muted-foreground text-center pt-4">No protein logged today.</p>}
                 </div>
@@ -364,7 +364,7 @@ function FoodLogCard({ loggedItems, onLoggedItemsChange, customItems, onManageIt
                     <CardTitle className="font-headline flex items-center gap-2 text-sm"><Apple className="h-4 w-4 text-primary" /> <span>Food & Supplement Log</span></CardTitle>
                     <CardDescription className="text-xs">Quick log common items for today.</CardDescription>
                 </div>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onManageItems}><Settings className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-10 w-10" onClick={onManageItems}><Settings className="h-4 w-4" /></Button>
             </CardHeader>
             <CardContent className="space-y-2 p-2 pt-0">
                 <div className="grid grid-cols-2 gap-1.5">
@@ -382,7 +382,7 @@ function FoodLogCard({ loggedItems, onLoggedItemsChange, customItems, onManageIt
                      {todaysLoggedItems.length > 0 ? [...todaysLoggedItems].reverse().map((item: LoggedFoodItem) => (
                         <div key={item.id} className="flex justify-between items-center text-xs bg-muted p-1.5 rounded-md">
                            <span>{item.name} at {format(parseISO(item.timestamp), 'h:mm a')}</span>
-                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDelete(item.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                           <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => handleDelete(item.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                         </div>
                     )) : <p className="text-xs text-muted-foreground text-center pt-4">No items logged yet today.</p>}
                 </div>
@@ -583,7 +583,7 @@ function OverloadSetup({ exercise, onExerciseChange }: { exercise: Exercise, onE
                     <div>
                         <Label htmlFor={`k-value-${exercise.id}`} className="text-xs">Exercise Type (k-Value)</Label>
                         <Select value={String(exercise.kValue || 0.5)} onValueChange={(v) => onExerciseChange('kValue', parseFloat(v))}>
-                            <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="h-10 text-sm"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="0.3" className="text-xs">Isolation (e.g., Curl)</SelectItem>
                                 <SelectItem value="0.5" className="text-xs">Compound (e.g., Bench Press)</SelectItem>
@@ -592,10 +592,10 @@ function OverloadSetup({ exercise, onExerciseChange }: { exercise: Exercise, onE
                         </Select>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
-                        <div><Label htmlFor={`base-weight-${exercise.id}`} className="text-xs">Baseline Weight (kg)</Label><Input id={`base-weight-${exercise.id}`} type="number" value={exercise.baselineWeight || ''} onChange={(e) => onExerciseChange('baselineWeight', parseFloat(e.target.value))} className="h-7 text-xs" /></div>
-                        <div><Label htmlFor={`base-reps-${exercise.id}`} className="text-xs">Baseline Reps</Label><Input id={`base-reps-${exercise.id}`} type="number" value={exercise.baselineReps || ''} onChange={(e) => onExerciseChange('baselineReps', parseFloat(e.target.value))} className="h-7 text-xs" /></div>
-                        <div><Label htmlFor={`target-weight-${exercise.id}`} className="text-xs">Target Weight (kg)</Label><Input id={`target-weight-${exercise.id}`} type="number" value={exercise.targetWeight || ''} onChange={(e) => onExerciseChange('targetWeight', parseFloat(e.target.value))} className="h-7 text-xs" /></div>
-                        <div><Label htmlFor={`target-reps-${exercise.id}`} className="text-xs">Target Reps</Label><Input id={`target-reps-${exercise.id}`} type="number" value={exercise.targetReps || ''} onChange={(e) => onExerciseChange('targetReps', parseFloat(e.target.value))} className="h-7 text-xs" /></div>
+                        <div><Label htmlFor={`base-weight-${exercise.id}`} className="text-xs">Baseline Weight (kg)</Label><Input id={`base-weight-${exercise.id}`} type="number" value={exercise.baselineWeight || ''} onChange={(e) => onExerciseChange('baselineWeight', parseFloat(e.target.value))} className="h-10 text-sm" /></div>
+                        <div><Label htmlFor={`base-reps-${exercise.id}`} className="text-xs">Baseline Reps</Label><Input id={`base-reps-${exercise.id}`} type="number" value={exercise.baselineReps || ''} onChange={(e) => onExerciseChange('baselineReps', parseFloat(e.target.value))} className="h-10 text-sm" /></div>
+                        <div><Label htmlFor={`target-weight-${exercise.id}`} className="text-xs">Target Weight (kg)</Label><Input id={`target-weight-${exercise.id}`} type="number" value={exercise.targetWeight || ''} onChange={(e) => onExerciseChange('targetWeight', parseFloat(e.target.value))} className="h-10 text-sm" /></div>
+                        <div><Label htmlFor={`target-reps-${exercise.id}`} className="text-xs">Target Reps</Label><Input id={`target-reps-${exercise.id}`} type="number" value={exercise.targetReps || ''} onChange={(e) => onExerciseChange('targetReps', parseFloat(e.target.value))} className="h-10 text-sm" /></div>
                     </div>
                 </AccordionContent>
             </AccordionItem>
@@ -751,7 +751,7 @@ function GymSettingsDialog({
                                 asChild
                                 variant="ghost"
                                 size="icon"
-                                className="mr-2 h-6 w-6"
+                                className="mr-2 h-10 w-10"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleDeleteDay(dayKey);
@@ -777,7 +777,7 @@ function GymSettingsDialog({
                             onChange={(e) =>
                               handleDayTitleChange(dayKey, e.target.value)
                             }
-                            className="h-7 text-xs"
+                            className="h-10 text-sm"
                           />
                         </div>
                         <div className="space-y-1">
@@ -816,7 +816,7 @@ function GymSettingsDialog({
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7"
+                                      className="h-10 w-10"
                                       onClick={() =>
                                         handleDeleteExercise(dayKey, exIndex)
                                       }
@@ -842,7 +842,7 @@ function GymSettingsDialog({
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 px-2 text-xs mt-2"
+                            className="h-10 px-3 text-xs mt-2"
                             onClick={() => handleAddExercise(dayKey)}
                           >
                             Add Exercise
@@ -855,7 +855,7 @@ function GymSettingsDialog({
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="mt-2 h-7 px-2 text-xs"
+                  className="mt-2 h-10 px-3 text-xs"
                   onClick={handleAddDay}
                 >
                   Add Workout Day
@@ -901,7 +901,7 @@ function GymSettingsDialog({
                         }))
                       }
                     >
-                      <SelectTrigger className="h-7 text-xs">
+                      <SelectTrigger className="h-10 text-sm">
                         <SelectValue placeholder="Select a day" />
                       </SelectTrigger>
                       <SelectContent>
@@ -926,14 +926,14 @@ function GymSettingsDialog({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="h-10 px-3 text-xs"
             onClick={() => onOpenChange(false)}
           >
             Cancel
           </Button>
           <Button
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="h-10 px-3 text-xs"
             onClick={handleSaveChanges}
           >
             Save Changes
@@ -1015,7 +1015,7 @@ function FoodManagerDialog({
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            className="h-7 w-7 text-destructive"
+                                            className="h-10 w-10 text-destructive"
                                             onClick={() => handleDeleteItem(item)}
                                         >
                                             <Trash2 className="h-4 w-4" />
@@ -1610,7 +1610,7 @@ export default function HabitsPage() {
         <div className="space-y-4">
             <header className="flex items-center justify-between">
                 <h2 className="text-xl font-bold font-headline flex items-center gap-2">
-                    <BookOpenCheck className="h-6 w-6 text-primary" />
+                    <BookOpenCheck className="h-10 w-10 text-primary" />
                     <span>Streak Book</span>
                 </h2>
                 <Button variant="ghost" size="icon" onClick={() => setIsAddHabitDialogOpen(true)}>
@@ -1640,30 +1640,47 @@ export default function HabitsPage() {
                                         <div className="flex items-center gap-2">
                                             <Icon className="h-5 w-5 text-muted-foreground" />
                                             <span className="font-semibold text-sm">{habit.name}</span>
-                                            <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                                                 <div
                                                     role="button"
+                                                    tabIndex={0}
                                                     aria-label="Edit habit"
-                                                    className="h-6 w-6 flex items-center justify-center rounded-md hover:bg-accent cursor-pointer"
+                                                    className="h-10 w-10 flex items-center justify-center rounded-md hover:bg-accent cursor-pointer"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setEditingHabit(habit);
                                                         setIsEditHabitDialogOpen(true);
                                                     }}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' || e.key === ' ') {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            setEditingHabit(habit);
+                                                            setIsEditHabitDialogOpen(true);
+                                                        }
+                                                    }}
                                                 >
-                                                    <Edit className="h-3 w-3" />
+                                                    <Edit className="h-4 w-4" />
                                                 </div>
                                                 {!isSyncedHabit && (
                                                     <div
                                                         role="button"
+                                                        tabIndex={0}
                                                         aria-label="Delete habit"
-                                                        className="h-6 w-6 flex items-center justify-center rounded-md hover:bg-destructive/10 text-destructive cursor-pointer"
+                                                        className="h-10 w-10 flex items-center justify-center rounded-md hover:bg-destructive/10 text-destructive cursor-pointer"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setHabitToDelete(habit);
                                                         }}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                                setHabitToDelete(habit);
+                                                            }
+                                                        }}
                                                     >
-                                                        <Trash2 className="h-3 w-3" />
+                                                        <Trash2 className="h-4 w-4" />
                                                     </div>
                                                 )}
                                             </div>

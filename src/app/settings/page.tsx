@@ -6,7 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Dumbbell, Save, Download, Upload, BellDot, Palette } from 'lucide-react';
+import { Dumbbell, Save, Download, Upload, BellDot, Palette, Moon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -333,6 +333,23 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState({ gymTracking: true, theme: DEFAULT_THEME_ID });
   const [isLoading, setIsLoading] = useState(true);
   const [flowers, setFlowers] = useState(false);
+  // Show the saved colour straight away instead of waiting for the server.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('dayflow-color-theme');
+      if (saved) setSettings((prev) => ({ ...prev, theme: saved }));
+    } catch { /* storage blocked: the server value fills it in */ }
+  }, []);
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    setDark(document.documentElement.classList.contains('dark'));
+  }, []);
+  const handleDarkChange = (on: boolean) => {
+    setDark(on);
+    try { localStorage.setItem('theme', on ? 'dark' : 'light'); } catch { /* storage blocked: applies for this visit only */ }
+    document.documentElement.classList.toggle('dark', on);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', on ? '#030f0f' : '#f9fafb'));
+  };
   useEffect(() => {
     const sync = () => setFlowers(flowersEnabled());
     sync();
@@ -410,13 +427,13 @@ export default function SettingsPage() {
             <Card>
                 <CardHeader><CardTitle>Appearance</CardTitle><CardDescription>Customize the look and feel of the app.</CardDescription></CardHeader>
                 <CardContent>
-                    {isLoading ? ( <Skeleton className="h-10 w-full" /> ) : (
+                    {(
                         <div className="rounded-lg border p-4 space-y-4">
                             <div className="space-y-0.5">
                                 <Label className="text-base flex items-center gap-2"><Palette className="h-5 w-5" />Colour</Label>
                                 <p className="text-sm text-muted-foreground">Pick a colour theme. It applies instantly and follows you across devices.</p>
                             </div>
-                            <div className="flex flex-wrap gap-4" role="radiogroup" aria-label="Colour theme">
+                            <div className="grid grid-cols-5 gap-1 sm:gap-3" role="radiogroup" aria-label="Colour theme">
                                 {COLOR_THEMES.map((t) => {
                                     const selected = settings.theme === t.id;
                                     return (
@@ -426,10 +443,10 @@ export default function SettingsPage() {
                                             role="radio"
                                             aria-checked={selected}
                                             onClick={() => handleThemeChange(t.id)}
-                                            className={cn('flex w-20 flex-col items-center gap-2 rounded-xl border-2 p-2 text-xs transition-colors hover:bg-muted', selected ? 'border-primary' : 'border-transparent')}
+                                            className={cn('flex min-h-[4.5rem] min-w-0 flex-col items-center gap-1.5 rounded-xl border-2 p-1.5 text-center text-[11px] leading-tight transition-colors hover:bg-muted sm:p-2 sm:text-xs', selected ? 'border-primary' : 'border-transparent')}
                                         >
                                             <span
-                                                className="relative flex h-12 w-12 items-center justify-center rounded-full shadow-inner"
+                                                className="relative flex h-10 w-10 items-center justify-center rounded-full shadow-inner sm:h-12 sm:w-12"
                                                 style={{ background: `linear-gradient(135deg, ${t.swatch[0]} 50%, ${t.swatch[1]} 50%)` }}
                                             >
                                                 {selected && <Check className="h-5 w-5 text-white drop-shadow" />}
@@ -438,6 +455,13 @@ export default function SettingsPage() {
                                         </button>
                                     );
                                 })}
+                            </div>
+                            <div className="flex items-center justify-between gap-4 rounded-xl border p-3">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="dark-switch" className="flex items-center gap-2 text-sm font-medium"><Moon className="h-4 w-4" />Dark mode</Label>
+                                    <p className="text-xs text-muted-foreground">Easier on the eyes at night. Works with every colour.</p>
+                                </div>
+                                <Switch id="dark-switch" checked={dark} onCheckedChange={handleDarkChange} />
                             </div>
                             <div className="flex items-center justify-between gap-4 rounded-xl border p-3">
                                 <div className="space-y-0.5">

@@ -44,9 +44,9 @@ function apiToCredential(doc: ApiCredential): Credential {
 function SensitiveInput({ id, fieldName, value, onToggle, onCopy, isVisible }: { id: string; fieldName: string; value: string | number; onToggle: (id: string, fieldName: string) => void; onCopy: (value: string | number, fieldName: string) => void; isVisible: boolean; }) {
   return (
     <div className="flex items-center gap-0.5">
-      <Input type={isVisible ? 'text' : 'password'} value={isVisible ? String(value) : '••••••••••'} readOnly className="text-xs bg-muted/50 h-7 px-1 py-0.5" />
-      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`${isVisible ? 'Hide' : 'Show'} ${fieldName}`} onClick={() => onToggle(id, fieldName)}>{isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
-      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`Copy ${fieldName}`} onClick={() => onCopy(value, fieldName)}><Copy className="h-3.5 w-3.5" /></Button>
+      <Input type={isVisible ? 'text' : 'password'} value={isVisible ? String(value) : '••••••••••'} readOnly className="h-9 bg-muted/50 px-2 py-0.5 text-xs md:h-7" />
+      <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 md:h-7 md:w-7" aria-label={`${isVisible ? 'Hide' : 'Show'} ${fieldName}`} onClick={() => onToggle(id, fieldName)}>{isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</Button>
+      <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 md:h-7 md:w-7" aria-label={`Copy ${fieldName}`} onClick={() => onCopy(value, fieldName)}><Copy className="h-3.5 w-3.5" /></Button>
     </div>
   );
 }

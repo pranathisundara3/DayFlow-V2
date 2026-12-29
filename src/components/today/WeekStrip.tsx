@@ -48,11 +48,11 @@ export function WeekStrip({ date, onChange }: WeekStripProps) {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <button type="button" className="round-btn shrink-0" aria-label="Previous week" onClick={() => shift(-1)}>
+    <div className="flex items-center gap-1 sm:gap-2">
+      <button type="button" className="round-btn shrink-0 !w-7 sm:!w-10 md:!w-8" aria-label="Previous week" onClick={() => shift(-1)}>
         <ChevronLeft className="h-4 w-4" />
       </button>
-      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Week">
+      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1 sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Week">
         {days.map((d) => {
           const key = toDateKey(d);
           const selected = key === date;
@@ -66,10 +66,10 @@ export function WeekStrip({ date, onChange }: WeekStripProps) {
               aria-label={`${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${n} planned`}
               onClick={() => onChange(key)}
               className={cn(
-                'flex min-w-[3.25rem] flex-1 flex-col items-center gap-0.5 rounded-full px-2 py-2 text-center transition-all duration-200 motion-reduce:transition-none',
+                'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full px-0.5 py-2 text-center sm:min-w-[3.25rem] sm:px-2 transition-all duration-200 motion-reduce:transition-none',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected
-                  ? 'scale-105 bg-primary text-primary-foreground shadow-md'
+                  ? 'sm:scale-105 bg-primary text-primary-foreground shadow-md'
                   : 'bg-muted/60 text-foreground hover:-translate-y-0.5 hover:bg-muted motion-reduce:hover:translate-y-0',
               )}
             >
@@ -88,7 +88,7 @@ export function WeekStrip({ date, onChange }: WeekStripProps) {
           );
         })}
       </div>
-      <button type="button" className="round-btn shrink-0" aria-label="Next week" onClick={() => shift(1)}>
+      <button type="button" className="round-btn shrink-0 !w-7 sm:!w-10 md:!w-8" aria-label="Next week" onClick={() => shift(1)}>
         <ChevronRight className="h-4 w-4" />
       </button>
     </div>

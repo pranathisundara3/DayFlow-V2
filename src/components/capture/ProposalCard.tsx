@@ -20,7 +20,7 @@ interface Props {
   onSkip: () => void;
 }
 
-const field = 'pill-input';
+const field = 'pill-input min-w-0 flex-1';
 
 export function ProposalCard({ action, status, error, onChange, onAdd, onSkip }: Props) {
   const Icon = ICONS[action.kind];
@@ -85,8 +85,8 @@ export function ProposalCard({ action, status, error, onChange, onAdd, onSkip }:
           <span className="text-xs text-muted-foreground">Skipped</span>
         ) : (
           <>
-            <Button size="sm" variant="ghost" onClick={onSkip} disabled={status === 'saving'}>Skip</Button>
-            <Button size="sm" onClick={onAdd} disabled={status === 'saving' || !!problem || !!action.unsupported}>
+            <Button className="h-10" variant="ghost" onClick={onSkip} disabled={status === 'saving'}>Skip</Button>
+            <Button className="h-10 min-w-16" onClick={onAdd} disabled={status === 'saving' || !!problem || !!action.unsupported}>
               {status === 'saving' ? <Loader2 className="h-4 w-4 animate-spin" /> : status === 'error' ? 'Retry' : 'Add'}
             </Button>
           </>

@@ -31,13 +31,13 @@ export function ModelsPanel({ engines, onChanged }: { engines: OnDeviceEngines; 
 
   return (
     <div className="rounded-2xl border border-border/60 bg-background/50">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between px-4 py-2 text-sm font-medium" aria-expanded={open}>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between min-h-11 px-4 py-2 text-sm font-medium" aria-expanded={open}>
         On-device models
         <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="space-y-2 px-4 pb-3">
-          {engines.models.length === 0 && <p className="text-xs text-muted-foreground">The app did not report any models. The native engine may not be installed yet.</p>}
+          {engines.models.length === 0 && <p className="text-xs text-muted-foreground">No on-device models are listed yet. Everything still works with simple offline rules; models just make it smarter.</p>}
           {engines.models.map((m) => {
             const p = progress[m.id];
             const pct = p && p.totalMb > 0 ? Math.round((p.receivedMb / p.totalMb) * 100) : null;
@@ -45,14 +45,14 @@ export function ModelsPanel({ engines, onChanged }: { engines: OnDeviceEngines; 
               <div key={m.id} className="flex items-center justify-between gap-2 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{m.id}</p>
-                  <p className="text-xs text-muted-foreground">{m.kind} · {m.sizeMb} MB · {m.installed ? 'installed' : 'not installed'}{busy === m.id && pct !== null ? ` · ${pct}%` : ''}</p>
+                  <p className="text-xs text-muted-foreground">{m.kind} · {m.sizeMb} MB · {m.installed ? 'ready' : 'not downloaded yet'}{busy === m.id && pct !== null ? ` · ${pct}%` : ''}</p>
                 </div>
                 {m.installed ? (
-                  <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run(m.id, nativeDeleteModel, `Could not delete ${m.id}.`)} aria-label={`Delete ${m.id}`}>
+                  <Button size="icon" variant="outline" className="h-10 w-10 shrink-0" disabled={busy !== null} onClick={() => run(m.id, nativeDeleteModel, `Could not delete ${m.id}.`)} aria-label={`Delete ${m.id}`}>
                     {busy === m.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </Button>
                 ) : (
-                  <Button size="sm" disabled={busy !== null} onClick={() => run(m.id, nativeDownloadModel, `Could not download ${m.id}.`)} aria-label={`Download ${m.id}`}>
+                  <Button size="icon" className="h-10 w-10 shrink-0" disabled={busy !== null} onClick={() => run(m.id, nativeDownloadModel, `Could not download ${m.id}.`)} aria-label={`Download ${m.id}`}>
                     {busy === m.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   </Button>
                 )}

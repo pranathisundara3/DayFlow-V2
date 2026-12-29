@@ -91,11 +91,11 @@ const navItems = [
   { href: '/me', icon: UserRound, label: 'Me' },
 ];
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({ onNavigate, exclude = [] }: { onNavigate?: () => void; exclude?: string[] }) {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
   return (
     <ul className="flex flex-col gap-1">
-      {navItems.map((item) => {
+      {navItems.filter((item) => !exclude.includes(item.href)).map((item) => {
         const active = pathname === item.href;
         return (
           <li key={item.href}>
@@ -104,7 +104,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                'flex items-center gap-3 rounded-full px-4 py-3 text-sm font-medium transition-colors md:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
@@ -173,10 +173,10 @@ function BottomNav() {
           <SheetContent side="left" className="w-72 overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
             <SheetHeader>
               <SheetTitle className="font-headline text-primary">DayFlow</SheetTitle>
-              <SheetDescription className="sr-only">All DayFlow pages</SheetDescription>
+              <SheetDescription className="sr-only">More DayFlow pages</SheetDescription>
             </SheetHeader>
             <div className="mt-4">
-              <NavLinks onNavigate={() => setOpen(false)} />
+              <NavLinks onNavigate={() => setOpen(false)} exclude={MOBILE_PRIMARY} />
             </div>
           </SheetContent>
         </Sheet>
@@ -400,9 +400,9 @@ function HeaderCalendar() {
   return (
     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-11 w-11 md:h-8 md:w-8">
+        <Button variant="ghost" size="icon" className="h-11 w-11 md:h-8 md:w-8" title="Add a reminder">
           <CalendarDays className="h-4 w-4" />
-          <span className="sr-only">Open calendar</span>
+          <span className="sr-only">Add a reminder</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="end">

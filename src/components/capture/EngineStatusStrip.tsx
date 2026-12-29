@@ -4,10 +4,10 @@ import type { OnDeviceEngines } from '@/lib/ondevice/types';
 
 function label(kind: 'stt' | 'extract' | 'ocr', e: OnDeviceEngines): string {
   const s = e.status[kind];
-  if (!s.available) return 'unavailable';
+  if (!s.available) return 'not set up';
   if (s.source === 'native') return 'on-device';
   if (s.source === 'browser') return 'browser (needs internet)';
-  return kind === 'extract' ? 'rules (offline)' : 'unavailable';
+  return kind === 'extract' ? 'rules (offline)' : 'not set up';
 }
 
 export function EngineStatusStrip({ engines }: { engines: OnDeviceEngines | null }) {

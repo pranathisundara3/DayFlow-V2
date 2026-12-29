@@ -246,7 +246,7 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
                 <p className="text-sm font-medium">Add planned hours to a subject to track progress</p>
                 <p className="mt-1 text-xs text-muted-foreground">Focused time is compared against the hours you plan for each subject.</p>
                 {onGoTo && (
-                  <Button size="sm" variant="outline" className="mt-3" onClick={() => onGoTo('subjects')}>
+                  <Button variant="outline" className="mt-3 h-10" onClick={() => onGoTo('subjects')}>
                     Go to Subjects
                   </Button>
                 )}
@@ -333,7 +333,7 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
       <Card
         title="Upcoming exams & deadlines"
         action={
-          <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
+          <Button variant="outline" className="h-10" onClick={() => setDialogOpen(true)}>
             <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Add
           </Button>
         }
@@ -360,7 +360,7 @@ export function OverviewTab({ data, onGoTo }: OverviewTabProps) {
                   <Badge variant={days <= 3 ? 'destructive' : 'secondary'} className="shrink-0">
                     {dueLabel(days)}
                   </Badge>
-                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Delete ${ex.title}`} onClick={() => remove(ex._id)}>
+                  <Button size="icon" variant="ghost" className="h-10 w-10 shrink-0" aria-label={`Delete ${ex.title}`} onClick={() => remove(ex._id)}>
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </li>

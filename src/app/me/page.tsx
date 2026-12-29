@@ -155,7 +155,7 @@ export default function MePage() {
               <Skeleton className="h-32 w-full" />
             ) : (
               <div className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-4">
                   {TARGET_FIELDS.map((f) => (
                     <div key={f.key} className="space-y-2">
                       <Label htmlFor={`target-${f.key}`}>

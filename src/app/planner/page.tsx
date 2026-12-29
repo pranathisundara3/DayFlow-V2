@@ -7,12 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PlusCircle, Trash, Loader2, Info } from 'lucide-react';
 import type { PlannerItem } from '@/types';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
@@ -48,6 +46,7 @@ export default function PlannerPage() {
                 if (!cancelled) setWeeklySchedule(data.days || {});
             } catch (error) {
                 console.error('Failed to load schedule:', error);
+                toast({ variant: 'destructive', title: 'Could not load planner', description: 'Check your connection and reload.' });
             } finally {
                 if (!cancelled) setIsLoading(false);
             }
@@ -81,7 +80,7 @@ export default function PlannerPage() {
         const newSchedule = { ...weeklySchedule };
 
         daysToUpdate.forEach(day => {
-            const newItem: PlannerItem = { id: `${day.toLowerCase()}-${Date.now()}`, startTime: newItemStartTime, endTime: newItemEndTime, title: newItemTitle.trim(), tag: newItemTag.trim() || undefined, };
+            const newItem: PlannerItem = { id: `${day.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, startTime: newItemStartTime, endTime: newItemEndTime, title: newItemTitle.trim(), tag: newItemTag.trim() || undefined, };
             newSchedule[day] = [...(newSchedule[day] || []), newItem].sort((a, b) => a.startTime.localeCompare(b.startTime));
         });
         saveSchedule(newSchedule);
@@ -99,58 +98,74 @@ export default function PlannerPage() {
     if (isLoading) {
         return (
             <AppLayout>
-                <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /><p className="ml-2">Loading schedule...</p></div>
+                <div className="flex justify-center items-center h-64" role="status"><Loader2 className="h-8 w-8 animate-spin" /><p className="ml-2">Loading schedule...</p></div>
             </AppLayout>
         )
     }
 
+    const isToday = selectedDay === getCurrentDayName();
+
     return (
         <AppLayout>
             <TooltipProvider>
-                <div className="h-full flex flex-col">
-                    <header className="mb-2"><h1 className="text-lg font-semibold font-headline">Daily Planner</h1></header>
-                    <Card className="w-full flex-grow flex flex-col">
-                        <CardHeader className="p-1 flex-row items-center justify-between"><CardTitle className="text-base font-semibold">Schedule for {selectedDay}</CardTitle></CardHeader>
-                        <CardContent className="p-2 pt-0 flex-grow flex flex-col min-h-0">
-                            <div className="space-y-2 flex-grow flex flex-col min-h-0">
-                                <div className="space-y-1">
-                                    <Label htmlFor="day-select" className="text-xs">Select a day to view/add to:</Label>
-                                    <Select value={selectedDay} onValueChange={setSelectedDay}>
-                                        <SelectTrigger id="day-select"><SelectValue placeholder="Select a day" /></SelectTrigger>
-                                        <SelectContent>{daysOfWeek.map(day => <SelectItem key={day} value={day}>{day}</SelectItem>)}</SelectContent>
-                                    </Select>
+                <div className="mx-auto max-w-3xl space-y-5">
+                    <header><h1 className="text-2xl font-bold font-headline">Daily Planner</h1></header>
+
+                    <div role="tablist" aria-label="Day of the week" className="grid grid-cols-7 gap-1">
+                        {daysOfWeek.map(day => (
+                            <button
+                                key={day}
+                                type="button"
+                                role="tab"
+                                aria-selected={selectedDay === day}
+                                onClick={() => setSelectedDay(day)}
+                                className={`min-h-11 rounded-md border px-0 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedDay === day ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-accent'}`}
+                            >
+                                {day.slice(0, 3)}
+                            </button>
+                        ))}
+                    </div>
+
+                    <Card>
+                        <CardHeader className="pb-3"><CardTitle className="text-lg">{selectedDay}{isToday && <span className="ml-2 text-sm font-normal text-muted-foreground">(today)</span>}</CardTitle></CardHeader>
+                        <CardContent>
+                            {daySchedule.length > 0 ? (
+                                <ul className="space-y-2">
+                                    {daySchedule.map(item => (
+                                        <li key={item.id} className="flex items-center gap-3 rounded-md bg-muted/50 p-3">
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-semibold text-muted-foreground">{item.startTime} - {item.endTime}</p>
+                                                <p className="break-words text-sm font-medium">{item.title}</p>
+                                                {item.tag && <span className="mt-1 inline-block rounded-full bg-primary/15 px-2 py-0.5 text-xs">{item.tag}</span>}
+                                            </div>
+                                            <Button variant="ghost" size="icon" aria-label={`Delete ${item.title}`} className="h-10 w-10 shrink-0 text-destructive hover:text-destructive" onClick={() => handleDeleteAdhocItem(selectedDay, item.id)}><Trash className="h-4 w-4" /></Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="py-8 text-center text-sm text-muted-foreground">Nothing planned for {selectedDay}. Add something below.</p>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-3"><CardTitle className="text-lg">Add to {selectedDay}</CardTitle></CardHeader>
+                        <CardContent>
+                            <form className="space-y-3" onSubmit={e => { e.preventDefault(); handleAddAdhocItem(); }}>
+                                <div className="space-y-1.5"><Label htmlFor="new-item-title">Title</Label><Input id="new-item-title" value={newItemTitle} maxLength={120} onChange={e => setNewItemTitle(e.target.value)} placeholder="e.g., Study session, Meeting" /></div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1.5"><Label htmlFor="new-item-start-time">Start</Label><Input id="new-item-start-time" type="time" value={newItemStartTime} onChange={e => setNewItemStartTime(e.target.value)} /></div>
+                                    <div className="space-y-1.5"><Label htmlFor="new-item-end-time">End</Label><Input id="new-item-end-time" type="time" value={newItemEndTime} onChange={e => setNewItemEndTime(e.target.value)} /></div>
                                 </div>
-                                <ScrollArea className="pr-2 border rounded-md p-1.5 flex-grow h-32" style={{ maxHeight: 'calc(4 * 2.5rem)' }}>
-                                    {daySchedule.length > 0 ? (
-                                        <div className="space-y-1.5">
-                                            {daySchedule.map(item => (
-                                                <div key={item.id} className="flex items-center justify-between p-1.5 rounded-md bg-muted/50 text-xs">
-                                                    <div><span className="font-semibold">{item.startTime} - {item.endTime}</span>: {item.title}{item.tag && <span className="ml-2 text-xs bg-primary/20 text-primary-foreground px-1.5 py-0.5 rounded-full">{item.tag}</span>}</div>
-                                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDeleteAdhocItem(selectedDay, item.id)}><Trash className="h-3 w-3" /></Button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : ( <div className="flex items-center justify-center h-full"><p className="text-muted-foreground text-sm">No items scheduled for {selectedDay}.</p></div> )}
-                                </ScrollArea>
-                                <div className="pt-1 border-t">
-                                    <h3 className="font-semibold text-base mb-1">Add Ad-hoc Item</h3>
-                                    <div className="space-y-1">
-                                        <div className="space-y-1"><Label htmlFor="new-item-title" className="text-xs">Title</Label><Input id="new-item-title" value={newItemTitle} onChange={e => setNewItemTitle(e.target.value)} placeholder="e.g., Study Session, Meeting" /></div>
-                                        <div className="flex gap-1">
-                                            <div className="space-y-1 flex-1"><Label htmlFor="new-item-start-time" className="text-xs">Start Time</Label><Input id="new-item-start-time" type="time" value={newItemStartTime} onChange={e => setNewItemStartTime(e.target.value)} /></div>
-                                            <div className="space-y-1 flex-1"><Label htmlFor="new-item-end-time" className="text-xs">End Time</Label><Input id="new-item-end-time" type="time" value={newItemEndTime} onChange={e => setNewItemEndTime(e.target.value)} /></div>
-                                        </div>
-                                        <div className="space-y-1"><Label htmlFor="new-item-tag" className="text-xs">Tag (Optional)</Label><Input id="new-item-tag" value={newItemTag} onChange={e => setNewItemTag(e.target.value)} placeholder="e.g., Work, Personal, College" /></div>
-                                        <div className="flex items-center space-x-2">
-                                            <Checkbox id="new-item-add-to-all-week" checked={newItemAddToAllWeek} onCheckedChange={(checked) => setNewItemAddToAllWeek(!!checked)} />
-                                            <Label htmlFor="new-item-add-to-all-week" className="flex items-center gap-1.5 text-xs">Add to all days this week
-                                                <Tooltip delayDuration={0}><TooltipTrigger asChild><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger><TooltipContent><p>Adds the item to Mon-Sun of the current week.</p></TooltipContent></Tooltip>
-                                            </Label>
-                                        </div>
-                                        <div><Button onClick={handleAddAdhocItem} className="w-full sm:w-auto"><PlusCircle className="mr-2 h-4 w-4" /> Add Item</Button></div>
-                                    </div>
+                                <div className="space-y-1.5"><Label htmlFor="new-item-tag">Tag (optional)</Label><Input id="new-item-tag" value={newItemTag} maxLength={30} onChange={e => setNewItemTag(e.target.value)} placeholder="e.g., Work, Personal, College" /></div>
+                                <div className="flex min-h-11 items-center gap-2">
+                                    <Checkbox id="new-item-add-to-all-week" checked={newItemAddToAllWeek} onCheckedChange={(checked) => setNewItemAddToAllWeek(!!checked)} />
+                                    <Label htmlFor="new-item-add-to-all-week" className="flex cursor-pointer items-center gap-1.5 text-sm font-normal">Repeat on every day of the week
+                                        <Tooltip delayDuration={0}><TooltipTrigger asChild><Info className="h-4 w-4 text-muted-foreground" /></TooltipTrigger><TooltipContent><p>Adds the item to Monday to Sunday.</p></TooltipContent></Tooltip>
+                                    </Label>
                                 </div>
-                            </div>
+                                <Button type="submit" className="w-full sm:w-auto"><PlusCircle className="mr-2 h-4 w-4" /> Add item</Button>
+                            </form>
                         </CardContent>
                     </Card>
                 </div>

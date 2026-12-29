@@ -147,7 +147,7 @@ export function MoneyCard({ date }: { date: string }) {
                 aria-pressed={type === t}
                 onClick={() => setType(t)}
                 className={cn(
-                  'flex-1 rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors',
+                  'flex-1 rounded-full px-3 py-2 text-xs md:py-1 font-medium capitalize transition-colors',
                   type === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
                 )}
               >
@@ -215,7 +215,7 @@ export function MoneyCard({ date }: { date: string }) {
                 spent{income > 0 && <> · {fmt(income)} income</>}
               </p>
             </div>
-            <Link href="/expenses" className="text-xs font-medium text-primary hover:underline">
+            <Link href="/expenses" className="-m-2 p-2 text-xs font-medium text-primary hover:underline">
               See all
             </Link>
           </div>

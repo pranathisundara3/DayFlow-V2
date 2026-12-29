@@ -198,7 +198,7 @@ export function WaterCard({ date }: { date: string }) {
       type="button"
       onClick={openDialog}
       disabled={!habit}
-      className="rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      className="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
     >
       Target
     </button>
