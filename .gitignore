@@ -49,3 +49,11 @@ next-env.d.ts
 /src-tauri/gen/android/app/build
 /src-tauri/gen/android/local.properties
 /src-tauri/gen/schemas
+
+# parallel test builds
+/.next-*
+
+# signing keys (never commit)
+*.jks
+*.keystore
+keystore.properties
