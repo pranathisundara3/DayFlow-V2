@@ -12,6 +12,7 @@ and disables the PWA plugin. Normal `npm run dev` / `npm run build` are unchange
   winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
   ```
 - WebView2 runtime (preinstalled on Windows 11).
+- Android SDK Platform 37 (Gradle auto-installs it on first build; licenses must be accepted).
 - Android: USB debugging enabled on the phone (or an emulator from Android Studio).
 
 ## Commands (in order)
@@ -25,6 +26,38 @@ npm run tauri:build             # Windows installer (.msi/.exe)
 ```
 `tauri android` subcommands are: `init`, `dev`, `build`, `run`. The first Rust compile takes several minutes.
 For Android dev, the phone must reach the dev server; if it can't, see `tauri android dev --help` (host option).
+
+## Android build (verified on Windows)
+```
+npm run tauri:android:init                                              # once; generates src-tauri/gen/android
+npx tauri android build --debug --target aarch64 --apk --ci             # debug APK, arm64 phones
+npx tauri android build --target aarch64 --apk --ci                     # release (unsigned unless you set up signing)
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+(The debug APK is ~376 MB because of unstripped debug symbols; release builds are far smaller. The Cactus engine
+archive is downloaded by `cactus-sys` at build time.)
+Flags: `--debug`, `--target aarch64|armv7|i686|x86_64`, `--apk`, `--aab`, `--split-per-abi`, `--ci`.
+The first Gradle run downloads Gradle + Android dependencies (several minutes). `beforeBuildCommand`
+runs `npm run build:native`, so the frontend must build.
+
+### What was patched in `src-tauri/gen/android` (re-applied by hand if `tauri android init` is re-run)
+- `app/src/main/AndroidManifest.xml`: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`,
+  `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM` (the notification plugin falls back to inexact alarms when the
+  user has not granted it; `USE_EXACT_ALARM` is Play-restricted to alarm/calendar apps, so it is not used).
+- Cleartext http (dev backend via `adb reverse tcp:3001 tcp:3001`) is already debug-only: the generated
+  `build.gradle.kts` sets `usesCleartextTraffic=true` for the debug build type and `false` for release.
+- `app/libcxx.gradle.kts` (+ one `apply(from = file("libcxx.gradle.kts"))` line in `app/build.gradle.kts`): copies
+  `libc++_shared.so` from `NDK_HOME`/`ANDROID_NDK_HOME`/`ANDROID_HOME/ndk/*` into `jniLibs/<abi>` for the ABIs being
+  built (needed by the Cactus engine). The tauri CLI also copies it; this is a safety net.
+- Microphone in the WebView: no Kotlin change needed. wry's `RustWebChromeClient.onPermissionRequest` already grants
+  `RESOURCE_AUDIO_CAPTURE` and requests the runtime `RECORD_AUDIO` permission when the page calls `getUserMedia`.
+
+## On-device AI (Whistle speech-to-text)
+- Android only. Cactus's Windows archives are llvm-mingw (gnullvm) builds that do not link with MSVC, so `cactus-sys`
+  is an Android-only dependency; on Windows every `ondevice_*` command reports unavailable and the web layer falls back.
+- Whistle languages: en, de, fr, es, it, nl, pl (others -> auto-detect). Audio must be 16 kHz mono 16-bit WAV, max 60 s.
+- OCR (Mirage) and extraction (Needle 3) are not wired yet.
+- `cargo test` (in `src-tauri`) runs the WAV / language / JSON unit tests on the desktop target.
 
 ## Backend / API
 The app reads `NEXT_PUBLIC_BACKEND_URL` (see `src/lib/api-client.ts`), default `http://localhost:3001/api`.
