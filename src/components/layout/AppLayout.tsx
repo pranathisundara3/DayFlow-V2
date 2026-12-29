@@ -134,12 +134,12 @@ function SideNav() {
 }
 
 // Phones: the four most-used links plus a "More" sheet holding the full vertical list.
-const MOBILE_PRIMARY = ['/dashboard', '/habits', '/year', '/goals'];
+const MOBILE_PRIMARY = ['/dashboard', '/study', '/notes', '/goals'];
 
 function BottomNav() {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
   const [open, setOpen] = useState(false);
-  const primary = navItems.filter((item) => MOBILE_PRIMARY.includes(item.href));
+  const primary = MOBILE_PRIMARY.map((href) => navItems.find((item) => item.href === href)).filter((item): item is (typeof navItems)[number] => Boolean(item));
   const moreActive = !MOBILE_PRIMARY.includes(pathname);
   const itemClass = (active: boolean) =>
     cn(

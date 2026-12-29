@@ -181,6 +181,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Never let one wide element widen the whole page (it pushed the bottom nav off-screen in the app). */
+    overflow-x: clip;
     /* Soft tint that follows the active colour theme (see the planner reference). */
     background-image:
       radial-gradient(60rem 40rem at 0% 0%, hsl(var(--primary) / 0.14), transparent 60%),
