@@ -19,11 +19,14 @@ export const COLOR_THEMES: ColorTheme[] = [
   { id: 'charcoal-yellow', label: 'Charcoal', swatch: ['#ffc400', '#1a1a1a'] },
 ];
 
+/** The theme new users (and anyone who never picked one) see: white and pink with falling flowers. */
+export const DEFAULT_THEME_ID = 'blossom';
+
 const STORAGE_KEY = 'dayflow-color-theme';
 const THEME_CLASSES = COLOR_THEMES.filter((t) => t.id !== 'default-green').map((t) => `theme-${t.id}`);
 
 export function applyColorTheme(id: string | undefined | null) {
-  const theme = COLOR_THEMES.some((t) => t.id === id) ? (id as string) : 'default-green';
+  const theme = COLOR_THEMES.some((t) => t.id === id) ? (id as string) : DEFAULT_THEME_ID;
   const root = document.documentElement;
   root.classList.remove(...THEME_CLASSES);
   if (theme !== 'default-green') root.classList.add(`theme-${theme}`);

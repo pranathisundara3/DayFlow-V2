@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/hooks/use-auth';
 import { apiFetch } from '@/lib/api-client';
-import { COLOR_THEMES, FLOWERS_EVENT, applyColorTheme, flowersEnabled, setFlowersPreference } from '@/lib/themes';
+import { COLOR_THEMES, DEFAULT_THEME_ID, FLOWERS_EVENT, applyColorTheme, flowersEnabled, setFlowersPreference } from '@/lib/themes';
 import { Check } from 'lucide-react';
 import { ReminderSettings } from '@/components/native/ReminderSettings';
 import { cn } from '@/lib/utils';
@@ -330,7 +330,7 @@ function PushNotificationManager() {
 export default function SettingsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [settings, setSettings] = useState({ gymTracking: true, theme: 'default-green' });
+  const [settings, setSettings] = useState({ gymTracking: true, theme: DEFAULT_THEME_ID });
   const [isLoading, setIsLoading] = useState(true);
   const [flowers, setFlowers] = useState(false);
   useEffect(() => {
@@ -359,7 +359,7 @@ export default function SettingsPage() {
         gymDataRef.current = gymDoc.data || {};
         const gymSettings = gymDataRef.current.settings as { gymTracking?: boolean } | undefined;
         setSettings({
-            theme: userDoc.theme || 'default-green',
+            theme: userDoc.theme || DEFAULT_THEME_ID,
             gymTracking: gymSettings?.gymTracking !== false,
         });
     }).catch((err) => {

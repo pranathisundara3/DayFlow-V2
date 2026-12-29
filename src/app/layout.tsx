@@ -53,7 +53,9 @@ const ThemeInitializer = () => {
     (function() {
       try {
         const color = localStorage.getItem('dayflow-color-theme');
-        if (color && /^[a-z-]+$/.test(color) && color !== 'default-green') document.documentElement.classList.add('theme-' + color);
+        // No saved choice yet: start on the white and pink Blossom theme. 'default-green' (Mint) is an explicit choice.
+        const chosen = color && /^[a-z-]+$/.test(color) ? color : 'blossom';
+        if (chosen !== 'default-green') document.documentElement.classList.add('theme-' + chosen);
       } catch (e) {}
       const theme = localStorage.getItem('theme');
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
