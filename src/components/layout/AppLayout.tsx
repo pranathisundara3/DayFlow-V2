@@ -142,12 +142,32 @@ function BottomNav() {
   // Hide the bar while the on-screen keyboard is open: it would float above the keys and cover the form.
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
-    update();
-    vv.addEventListener('resize', update);
-    return () => vv.removeEventListener('resize', update);
+    // On Android the page itself shrinks when the keyboard opens, so a size check is not enough:
+    // treat a focused text field on a touch screen as "keyboard open".
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (!touch) return;
+    const typing = (el: EventTarget | null) =>
+      el instanceof HTMLElement &&
+      (el.tagName === 'TEXTAREA' ||
+        (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range', 'file', 'color'].includes((el as HTMLInputElement).type)) ||
+        el.isContentEditable);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onIn = (e: FocusEvent) => {
+      clearTimeout(timer);
+      if (typing(e.target)) setKeyboardOpen(true);
+    };
+    const onOut = () => {
+      clearTimeout(timer);
+      // Wait a beat so moving from one field to the next does not flash the bar.
+      timer = setTimeout(() => setKeyboardOpen(typing(document.activeElement)), 150);
+    };
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+    };
   }, []);
   const primary = MOBILE_PRIMARY.map((href) => navItems.find((item) => item.href === href)).filter((item): item is (typeof navItems)[number] => Boolean(item));
   const moreActive = !MOBILE_PRIMARY.includes(pathname);
