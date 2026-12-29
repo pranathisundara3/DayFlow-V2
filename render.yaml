@@ -5,7 +5,7 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    plan: starter
+    plan: free # free web services sleep after ~15 min idle; use `starter` for always-on
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
@@ -24,3 +24,10 @@ services:
         sync: false   # set once and NEVER change it: stored credentials are encrypted with it
       - key: CRON_SECRET
         generateValue: true
+      # Optional features. Leave a value empty to turn the feature off.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
