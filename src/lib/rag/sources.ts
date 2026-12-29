@@ -31,7 +31,7 @@ export const mapJournal = (docs: JournalDoc[]): SourceRecord[] =>
   docs.map((j) => {
     const gratitude = (j.gratitude ?? []).map(s).filter(Boolean);
     const text = [s(j.text), gratitude.length ? `Grateful for:\n${gratitude.map((g) => `- ${g}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
-    return { source: 'journal' as const, recordId: j.date, title: s(j.title) || `Journal ${j.date}`, text };
+    return { source: 'journal' as const, recordId: j._id ?? j.date, title: s(j.title) || `Journal ${j.date}`, text };
   });
 
 export function mapStudy(topics: TopicDoc[], subjects: SubjectDoc[]): SourceRecord[] {

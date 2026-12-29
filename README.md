@@ -188,7 +188,7 @@ All backend routes are prefixed with `/api`. Every route except auth/health requ
 | Credentials | `/api/credentials` | password manager entries CRUD |
 | Notifications | `/api/notifications` | full CRUD |
 | Agenda | `/api/agenda` | dated items for the Today page (quick add) |
-| Journal | `/api/journal` | one entry per day: `GET`, `PUT/DELETE /:date` |
+| Journal | `/api/journal` | any number of entries per day: `GET`, `POST`, `PATCH /:id`, `DELETE /:id` |
 | Health | `/api/health-logs` | daily sleep, steps, mood, food: `PUT` replaces, `PATCH /:date` merges |
 | Goals | `/api/goals` | goals with milestones, full CRUD |
 | Study | `/api/study` | sessions, `/subjects`, `/topics` (spaced revision at `/topics/:id/revise`), `/exams`, `/ai` |
