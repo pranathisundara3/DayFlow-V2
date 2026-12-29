@@ -139,36 +139,6 @@ const MOBILE_PRIMARY = ['/dashboard', '/study', '/notes', '/goals'];
 function BottomNav() {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
   const [open, setOpen] = useState(false);
-  // Hide the bar while the on-screen keyboard is open: it would float above the keys and cover the form.
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
-  useEffect(() => {
-    // On Android the page itself shrinks when the keyboard opens, so a size check is not enough:
-    // treat a focused text field on a touch screen as "keyboard open".
-    const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    if (!touch) return;
-    const typing = (el: EventTarget | null) =>
-      el instanceof HTMLElement &&
-      (el.tagName === 'TEXTAREA' ||
-        (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range', 'file', 'color'].includes((el as HTMLInputElement).type)) ||
-        el.isContentEditable);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onIn = (e: FocusEvent) => {
-      clearTimeout(timer);
-      if (typing(e.target)) setKeyboardOpen(true);
-    };
-    const onOut = () => {
-      clearTimeout(timer);
-      // Wait a beat so moving from one field to the next does not flash the bar.
-      timer = setTimeout(() => setKeyboardOpen(typing(document.activeElement)), 150);
-    };
-    document.addEventListener('focusin', onIn);
-    document.addEventListener('focusout', onOut);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('focusin', onIn);
-      document.removeEventListener('focusout', onOut);
-    };
-  }, []);
   const primary = MOBILE_PRIMARY.map((href) => navItems.find((item) => item.href === href)).filter((item): item is (typeof navItems)[number] => Boolean(item));
   const moreActive = !MOBILE_PRIMARY.includes(pathname);
   const itemClass = (active: boolean) =>
@@ -179,10 +149,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className={cn(
-        'fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-sm md:hidden',
-        keyboardOpen && 'hidden',
-      )}
+      className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-sm md:hidden"
     >
       <div className="flex h-16 items-center">
         {primary.map((item) => (
